@@ -32,9 +32,14 @@ def write(path: str, content: str) -> None:
         dir=target.parent, prefix=f".{target.name}.", suffix=".tmp"
     )
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as file:
+        try:
+            file = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with file:
             file.write(content)
-
         os.replace(temp_name, target)
     except BaseException:
         with contextlib.suppress(OSError):

@@ -1,4 +1,4 @@
-from typing import Any
+import math
 
 from app.constants import (
     GLOBAL_PROP_KEYWORDS,
@@ -13,11 +13,27 @@ def _is_vertex_entry(key: str) -> bool:
     return key not in GLOBAL_PROP_KEYWORDS and key not in TOP_LEVEL_KEYWORDS
 
 
-def _normalise_id(value: object, *, content: str) -> str:
-    if isinstance(value, (int, float, str)):
+def _normalise_id(value: object, *, context: str) -> str:
+    if isinstance(value, float):
+        if math.isnan(value) or math.isinf(value):
+            raise InvalidValueError(f"{context}: NaN or Inf is not allowed")
         return str(value)
-    else:
-        raise InvalidValueError(content)
+
+    if isinstance(value, bool):
+        raise InvalidValueError(f"{context}: bool is not allowed")
+
+    if isinstance(value, str):
+        trimmed_value = "".join(value.split())
+        if trimmed_value == "":
+            raise InvalidValueError(
+                f"{context}: empty or whitespace string is not allowed"
+            )
+        return trimmed_value
+
+    if isinstance(value, int):
+        return str(value)
+
+    raise InvalidValueError(f"{context}: not allowed")
 
 
 def _normalise_key(key: object) -> str:

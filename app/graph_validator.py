@@ -13,7 +13,7 @@ def _is_vertex_entry(key: str) -> bool:
     return key not in GLOBAL_PROP_KEYWORDS and key not in TOP_LEVEL_KEYWORDS
 
 
-def _normalise_id(value: object, *, context: str) -> str:
+def _normalise_value(value: object, *, context: str) -> str:
     if isinstance(value, float):
         if math.isnan(value) or math.isinf(value):
             raise InvalidValueError(f"{context}: NaN or Inf is not allowed")
@@ -36,27 +36,35 @@ def _normalise_id(value: object, *, context: str) -> str:
     raise InvalidValueError(f"{context}: not allowed")
 
 
-def _normalise_key(key: object) -> str:
-    if isinstance(key, (int, float)):
-        return str(key)
-    else:
-        raise ValidationError()
+def _normalise_key(key: object, context: str) -> str:
+    return _normalise_value(key, context=context)
 
 
 def _normalise_next(vertex_id: str, value: object) -> list[dict[str, str]]:
-    if isinstance(value, dict):
-        next_value = value.get("next")
-    result: list[dict[str, str]] = []
-    if next_value:
-        for connection in next_value:
-            temp_dict: dict[str, str] = {}
-            for key, val in connection.items():
-                normalised_key = _normalise_key(key)
-                normalised_val = _normalise_key(val)
-                temp_dict[normalised_key] = normalised_val
+    if not isinstance(value, dict):
+        return []
 
-            if temp_dict not in result:
-                result.append(temp_dict)
+    next_value = value.get("next")
+    if not next_value:
+        return []
+
+    result: list[dict[str, str]] = []
+    seen: set[tuple[tuple[str, str], ...]] = set()
+    for connection in next_value:
+        temp_dict: dict[str, str] = {}
+        for key, val in connection.items():
+            normalised_key = _normalise_key(
+                key, f"Invalid 'next' key at vertex: {vertex_id}"
+            )
+            normalised_val = _normalise_value(
+                val, context=f"Invalid 'next' value at vertex: {vertex_id}"
+            )
+            temp_dict[normalised_key] = normalised_val
+
+        dict_tuple = tuple(sorted(temp_dict.items()))
+        if dict_tuple not in seen:
+            seen.add(dict_tuple)
+            result.append(temp_dict)
     return result
 
 

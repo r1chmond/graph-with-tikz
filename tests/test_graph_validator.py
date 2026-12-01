@@ -2,8 +2,16 @@ from typing import Any
 
 import pytest
 
-from app.exceptions import InvalidValueError
-from app.graph_validator import _is_vertex_entry, _normalise_value, _normalise_next
+from app.exceptions import InvalidValueError, InvalidKeywordError
+from app.graph_validator import (
+    _is_vertex_entry,
+    _normalise_next,
+    _normalise_value,
+    _normalise_graph,
+    _validate_next_entry,
+    _validate_vertex,
+    validate_graph_data,
+)
 
 
 @pytest.mark.parametrize("keyword", ["orientation"])
@@ -87,37 +95,149 @@ def test_int_and_float_ids_stay_distinct() -> None:
 # normalise next tests
 # ====================
 
-DICT = {"idx": {"label": "v1", "next": [{"id": 2, "edge": 1}]}}
-
 
 def test_next_is_normalised() -> None:
-    input_data = {
-        "next": [
-            {"to": " vertex1 ", "weight": " 10 "},
-            {"to": "vertex1", "weight": 10},
-            {"to": "vertex2", "weight": "20"},
-        ]
-    }
+    input_data = [
+        {"id": " vertex1 ", "edge": " 10 "},
+        {"id": "vertex1", "edge": 10},
+        {"id": "vertex2", "edge": "20"},
+    ]
 
     normalised = _normalise_next("idx", input_data)
     assert len(normalised) == 2
-    assert normalised[0] == {"to": "vertex1", "weight": "10"}
-    assert normalised[1] == {"to": "vertex2", "weight": "20"}
+    assert normalised[0] == {"id": "vertex1", "edge": "10"}
+    assert normalised[1] == {"id": "vertex2", "edge": "20"}
 
 
-def test_next_handles_empty_dict() -> None:
-    assert _normalise_next("idx", {}) == []
+def test_next_handles_empty_list() -> None:
+    assert _normalise_next("idx", []) == []
 
 
-def test_next_handles_missing_next_key() -> None:
-    assert _normalise_next("idx", {"other": "data"}) == []
+@pytest.mark.parametrize("next_data", [[{"id": "vertex1", "edge": True}]])
+def test_next_rejects_invalid_values(next_data: Any) -> None:
+    with pytest.raises(InvalidValueError, match="Invalid 'next' value at vertex: idx."):
+        _normalise_next("idx", next_data)
 
 
-def test_next_handles_non_dict() -> None:
-    assert _normalise_next("idx", "not a dict") == []
+@pytest.mark.parametrize("next_data", ["", "in valid"])
+def test_next_rejects_strings_at_top(next_data: Any) -> None:
+    with pytest.raises(InvalidValueError, match="Invalid 'next' value at vertex: idx."):
+        _normalise_next("idx", next_data)
 
 
-def test_next_rejects_invalid_values() -> None:
-    input_data = {"next": [{"to": "vertex1", "weight": True}]}
-    with pytest.raises(InvalidValueError, match="Invalid 'next' value at vertex: idx"):
-        _normalise_next("idx", input_data)
+# ====================
+# normalise graph tests
+# ====================
+
+
+def test_graph_is_normalised() -> None:
+    input_graph = {
+        "orientation": "td",
+        1: {"label": "one", "type": "process", "next": [{"to": "2"}]},
+        "1": {"label": "one", "type": "process", "next": [{"to": "2"}]},
+    }
+    normalised = _normalise_graph(input_graph)
+    assert len(normalised) == 2
+    assert 1 not in normalised
+
+
+def test_vertex_next_is_normalised() -> None:
+    input_graph = {
+        "1": {"label": "one", "type": "process", "next": [{"id": "2"}, {"id": 2}]},
+    }
+    normalised = _normalise_graph(input_graph)
+    assert len(normalised["1"]["next"]) == 1
+    assert normalised["1"]["next"][0]["id"] == "2"
+
+
+# ====================
+# validate next entry tests
+# ====================
+def test_next_is_validated() -> None:
+    input_next = [{"id": "1", "edge": "move"}]
+    assert _validate_next_entry("id", input_next) is None
+
+
+def test_invalid_next_is_validated() -> None:
+    input_next = [{"to": "1", "edge": "move"}]
+    with pytest.raises(InvalidKeywordError, match="Invalid next keyword"):
+        _validate_next_entry("id", input_next)
+
+
+# ====================
+# validate vertex tests
+# ====================
+
+
+def test_vertex_is_validated() -> None:
+    input_vertex = {
+        "label": "one",
+        "type": "process",
+        "fontColor": "blue",
+        "shapeColor": "blue",
+        "shapeFill": "blue",
+        "next": [{"id": "2", "edge": "move"}],
+    }
+    assert _validate_vertex("1", input_vertex) is None
+
+
+def test_empty_vertex_is_validated() -> None:
+    assert _validate_vertex("1", {}) is None
+
+
+def test_invalid_vertex_keyword_is_validated() -> None:
+    input_vertex = {
+        "key": "not valid",
+        "label": "one",
+        "next": [{"id": "2", "edge": "move"}],
+    }
+    with pytest.raises(InvalidKeywordError, match="Invalid vertex keyword"):
+        _validate_vertex("1", input_vertex)
+
+
+def test_invalid_vertex_value_is_validated() -> None:
+    input_vertex = {
+        "type": "rhombus",
+        "next": [{"id": "2", "edge": "move"}],
+    }
+    with pytest.raises(InvalidValueError, match="Invalid config value"):
+        _validate_vertex("1", input_vertex)
+
+
+# ====================
+# validate graph tests
+# ====================
+
+
+def test_graph_data_is_validated() -> None:
+    input_graph = {
+        "orientation": "td",
+        1: {"label": "one", "type": "process", "next": [{"id": "2"}]},
+        "1": {"label": "one", "type": "process", "next": [{"id": "2"}]},
+    }
+    validated = validate_graph_data(input_graph)
+    assert len(validated) == 2
+
+
+@pytest.mark.parametrize("data", [{"key": "invalid"}, {"key": []}, {"key": 1}])
+def test_graph_data_with_invalid_vertex_value(data: object) -> None:
+    with pytest.raises(InvalidValueError, match="Invalid vertex value."):
+        validate_graph_data(data)
+
+
+def test_graph_data_with_invalid_vertex_prop_keyword() -> None:
+    input_graph = {"v1": {"key": "invalid"}}
+    with pytest.raises(InvalidKeywordError, match="Invalid vertex keyword"):
+        validate_graph_data(input_graph)
+
+
+def test_graph_data_with_invalid_vertex_next_value() -> None:
+    input_graph = {"v1": {"next": "invalid"}}
+    with pytest.raises(InvalidValueError, match="Invalid 'next' value"):
+        validate_graph_data(input_graph)
+
+
+def test_graph_data_with_invalid_vertex_prop_value() -> None:
+    input_graph = {"v1": {"type": "diamond"}}
+    with pytest.raises(InvalidValueError, match="Invalid config value"):
+        validate_graph_data(input_graph)

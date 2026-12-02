@@ -1,4 +1,4 @@
-from typing import Dict, OrderedDict
+from collections import OrderedDict
 from app.graph import Graph
 
 
@@ -11,7 +11,9 @@ class TikzCodeGenerator:
         """
         self.graph: Graph = graph
 
-    def create_tikz_vertices(self, ) -> OrderedDict[str, str]:
+    def create_tikz_vertices(
+        self,
+    ) -> OrderedDict[str, str]:
         """
         Create TikZ vertex representations based on input data.
         Returns:
@@ -42,8 +44,11 @@ class TikzCodeGenerator:
         template = self.template()
         all_nodes = self.create_tikz_vertices()
         code = (
-                template["preamble"] + "\n" +
-                template["start_tikz"] + self.get_shape_template() + "\n"
+            template["preamble"]
+            + "\n"
+            + template["start_tikz"]
+            + self.get_shape_template()
+            + "\n"
         )
         # Generate code for nodes first
         code += f"% Create nodes \n"
@@ -72,20 +77,21 @@ class TikzCodeGenerator:
 
         return code
 
-    def template(self) -> Dict[str, str]:
+    def template(self) -> dict[str, str]:
         """
         Generate a template for TikZ code.
         Returns:
             Dict[str, str]: Dictionary containing TikZ code template components.
         """
         # Define the preamble containing necessary TikZ libraries
-        preamble = (r"\usetikzlibrary{graphs,positioning,quotes,shapes.geometric,arrows.meta}"
-                    "\n"
-                    )
+        preamble = (
+            r"\usetikzlibrary{graphs,positioning,quotes,shapes.geometric,arrows.meta}"
+            "\n"
+        )
         return {
             "preamble": preamble,
             "start_tikz": r"\begin{tikzpicture}",
-            "end": r"\end{tikzpicture}"
+            "end": r"\end{tikzpicture}",
         }
 
     def get_shape_template(self) -> str:

@@ -1,17 +1,15 @@
-from app.graph import Graph
-from app.graph import Vertex
-from app.data import ParsedData
-from app import helper
-from typing import Dict
-from typing import List
 import copy
 from collections import defaultdict, deque
 
+from app import helper
+from app.data import load_graph_data
+from app.graph import Graph, Vertex
+
 
 def draw_graph(current_filepath: str) -> Graph:
-    parsed_data = ParsedData(current_filepath)
+    validated_data = load_graph_data(current_filepath)
     # create graph from parsed data
-    graph = Graph(parsed_data.get_parsed_data())
+    graph = Graph(validated_data)
     # invoke sugiyama framework methods
     dfs_cycle_removal(graph)
     layer_graph = longest_path_layer_assigment(graph)
@@ -24,7 +22,9 @@ def draw_graph(current_filepath: str) -> Graph:
     return x_assigned_graph
 
 
-def dfs_visit(graph: Graph, vertex: Vertex, visited: set[Vertex], stacked: set[Vertex]) -> None:
+def dfs_visit(
+    graph: Graph, vertex: Vertex, visited: set[Vertex], stacked: set[Vertex]
+) -> None:
     """
     Performs a depth-first search (DFS) visit on the given vertex in the graph.
 
@@ -59,14 +59,14 @@ def dfs_cycle_removal(graph: Graph) -> None:
     Args:
      graph (Graph) -- The graph to perform cycle removal on.
     """
-    visited = set()
-    stacked = set()
+    visited: set[Vertex] = set()
+    stacked: set[Vertex] = set()
 
     for v in graph.get_vertices():
         dfs_visit(graph, v, visited, stacked)
 
 
-def topological_ordering(graph: Graph) -> List[Vertex]:
+def topological_ordering(graph: Graph) -> list[Vertex]:
     """
     Performs topological ordering of vertices in a directed acyclic graph (DAG)
     using Kahn's algorithm.
@@ -82,7 +82,11 @@ def topological_ordering(graph: Graph) -> List[Vertex]:
       and |E| is the number of edges in the graph.
     """
     sorted_vertices = []
-    source_vertices = graph.get_source_vertices() if graph.get_source_vertices() else copy.copy(graph.get_vertices())
+    source_vertices = (
+        graph.get_source_vertices()
+        if graph.get_source_vertices()
+        else copy.copy(graph.get_vertices())
+    )
     marked = set()
     while source_vertices:
         vertex = source_vertices.pop()
@@ -137,7 +141,11 @@ def add_dummy_vertices(graph: Graph) -> None:
             start_vertex = edge.head
             edges_require_dummies.append(copy.copy(edge))
             # Add a dummy vertex between the head and tail vertices
-            edge.head = graph.add_dummy_vertex(f"*1{edge.head.vertex_id}{edge.tail.vertex_id}", "dummy", edge.tail.layer - 1)
+            edge.head = graph.add_dummy_vertex(
+                f"*1{edge.head.vertex_id}{edge.tail.vertex_id}",
+                "dummy",
+                edge.tail.layer - 1,
+            )
             edge.head.is_dummy = True
             end_vertex = edge.head
             dummies_on_edge = [end_vertex]
@@ -145,7 +153,11 @@ def add_dummy_vertices(graph: Graph) -> None:
             # Add additional dummy vertices to bridge the gap in layers
             dummy_layer = edge.tail.layer - 2
             for vertex_id in range(2, layer_diff):
-                new_vertex = graph.add_dummy_vertex(f"*{vertex_id}{edge.head.vertex_id}{edge.tail.vertex_id}", "dummy", dummy_layer)
+                new_vertex = graph.add_dummy_vertex(
+                    f"*{vertex_id}{edge.head.vertex_id}{edge.tail.vertex_id}",
+                    "dummy",
+                    dummy_layer,
+                )
                 new_vertex.is_dummy = True
                 dummies_on_edge.append(new_vertex)
                 dummy_layer -= 1
@@ -161,7 +173,9 @@ def add_dummy_vertices(graph: Graph) -> None:
                     graph.add_edge(vertices[i], vertices[i - 1], 1, e.reversed)
                     break
 
-        graph.get_vertices().extend(vertices)  # update the graph's vertices with dummy vertices
+        graph.get_vertices().extend(
+            vertices
+        )  # update the graph's vertices with dummy vertices
         helper.remove_duplicates(graph.get_vertices())
 
 
@@ -173,12 +187,16 @@ def init_ordering(graph: Graph) -> None:
      graph (Graph) -- The graph for which vertex ordering is to be initialised.
     """
 
-    source_vertices = deque(graph.get_source_vertices()) if graph.get_source_vertices() else deque(graph.vertices)
+    source_vertices = (
+        deque(graph.get_source_vertices())
+        if graph.get_source_vertices()
+        else deque(graph.vertices)
+    )
 
     ordered_vertices = defaultdict(list)
     visited = set()  # track visited vertices
 
-    def dfs(current_vertex: Vertex):
+    def dfs(current_vertex: Vertex) -> None:
         if current_vertex in visited:
             return
         visited.add(current_vertex)
@@ -216,10 +234,9 @@ def layer_cross_minimisation(graph: Graph) -> None:
     ordering = graph.get_ordering()
 
     while i < max_iterations:
-
         for layer in range(1, graph.get_max_layer()):
             vertices = ordering[layer]
-            adj_delta = .00
+            adj_delta = 0.00
             vertices_adj_delta = []
             for vertex in vertices:
                 for edge in graph.all_outgoing_edges(vertex):
@@ -231,7 +248,9 @@ def layer_cross_minimisation(graph: Graph) -> None:
                 adj_delta = abs(adj_delta - ordering[vertex.layer].index(vertex))
                 vertices_adj_delta.append((vertex, adj_delta))
                 # sort by adjacent delta
-            ordering[layer] = [v for v, _ in sorted(vertices_adj_delta, key=lambda x: x[1])]
+            ordering[layer] = [
+                v for v, _ in sorted(vertices_adj_delta, key=lambda x: x[1])
+            ]
         i += 1
 
 
@@ -263,9 +282,8 @@ def sifting(graph: Graph) -> None:
     vertices_q = [v for v, _ in sorted(vertices_degree, key=lambda x: x[1])]
     vertices_q.reverse()
     for _ in range(max_iterations):
-
         for vertex in vertices_q:
-            vertices_on_layer = ordering.get(vertex.layer)
+            vertices_on_layer = ordering.get(vertex.layer, [])
 
             best = []
             for sibling in vertices_on_layer:
@@ -305,16 +323,21 @@ def count_crossing_above_vertex(vertex: Vertex, graph: Graph) -> int:
         head = edge.head
         tail = edge.tail
 
-        head_index = graph.get_ordering().get(head.layer).index(head)
-        tail_index = graph.get_ordering().get(tail.layer).index(tail)
+        head_index = graph.get_ordering().get(head.layer, []).index(head)
+        tail_index = graph.get_ordering().get(tail.layer, []).index(tail)
 
-        vertices_on_layer = graph.get_ordering().get(head.layer)
+        vertices_on_layer = graph.get_ordering().get(head.layer, [])
         for v_index, v in enumerate(vertices_on_layer):
             outgoing = graph.all_outgoing_edges(v)
             for out_edge in outgoing:
-                out_edge_tail_index = graph.get_ordering().get(out_edge.tail.layer).index(out_edge.tail)
-                if (v_index > head_index and out_edge_tail_index < tail_index) or \
-                        (v_index < head_index and out_edge_tail_index > tail_index):
+                out_edge_tail_index = (
+                    graph.get_ordering()
+                    .get(out_edge.tail.layer, [])
+                    .index(out_edge.tail)
+                )
+                if (v_index > head_index and out_edge_tail_index < tail_index) or (
+                    v_index < head_index and out_edge_tail_index > tail_index
+                ):
                     crossing += 1
 
     return crossing
@@ -337,16 +360,19 @@ def count_crossing_below_vertex(vertex: Vertex, graph: Graph) -> int:
         head = edge.head
         tail = edge.tail
 
-        head_index = graph.get_ordering().get(head.layer).index(head)
-        tail_index = graph.get_ordering().get(tail.layer).index(tail)
+        head_index = graph.get_ordering().get(head.layer, []).index(head)
+        tail_index = graph.get_ordering().get(tail.layer, []).index(tail)
 
-        vertices_on_layer = graph.get_ordering().get(tail.layer)
+        vertices_on_layer = graph.get_ordering().get(tail.layer, [])
         for v_index, v in enumerate(vertices_on_layer):
             incoming = graph.all_incoming_edges(v)
             for in_edge in incoming:
-                in_edge_head_index = graph.get_ordering().get(in_edge.head.layer).index(in_edge.head)
-                if (v_index > tail_index and in_edge_head_index < head_index) or \
-                        (v_index < tail_index and in_edge_head_index > head_index):
+                in_edge_head_index = (
+                    graph.get_ordering().get(in_edge.head.layer, []).index(in_edge.head)
+                )
+                if (v_index > tail_index and in_edge_head_index < head_index) or (
+                    v_index < tail_index and in_edge_head_index > head_index
+                ):
                     crossing += 1
 
     return crossing
@@ -354,10 +380,10 @@ def count_crossing_below_vertex(vertex: Vertex, graph: Graph) -> int:
 
 def coordinate_assignment(graph: Graph) -> Graph:
     """
-        Assigns coordinates to vertices in the graph using the up and down sweep.
+    Assigns coordinates to vertices in the graph using the up and down sweep.
 
-        Parameters:
-        - graph (Graph) -- The graph to assign coordinates to.
+    Parameters:
+    - graph (Graph) -- The graph to assign coordinates to.
     """
     positioned_vertices = {}
     for layer_vertices in graph.get_ordering().values():
@@ -374,51 +400,58 @@ def coordinate_assignment(graph: Graph) -> Graph:
     return graph
 
 
-def down_sweep_assignment(graph: Graph, vertices_position: Dict[Vertex, int]):
+def down_sweep_assignment(graph: Graph, vertices_position: dict[Vertex, int]) -> None:
     """
-           Assign positions to vertices in the graph using an up-sweep approach.
+    Assign positions to vertices in the graph using an up-sweep approach.
 
-           Parameters:
-            graph (Graph) -- The graph to assign positions to.
-            vertices_position (Dict[Vertex, int]) -- Dictionary mapping vertices to their positions.
+    Parameters:
+     graph (Graph) -- The graph to assign positions to.
+     vertices_position (Dict[Vertex, int]) -- Dictionary mapping vertices to their positions.
     """
     for layer in range(2, graph.get_max_layer() + 1):
         layer_vertices = graph.get_ordering().get(layer, [])
 
         for vertex in layer_vertices:
-            incoming_positions = [vertices_position.get(e.head) for e in
-                                  graph.all_incoming_edges(vertex)]
+            incoming_positions = [
+                vertices_position.get(e.head, 0)
+                for e in graph.all_incoming_edges(vertex)
+            ]
 
             position = median_position(incoming_positions)
-            vertices_position[vertex] = adjust_vertex_position(vertex, position, vertices_position,
-                                                               graph.get_ordering())
+            vertices_position[vertex] = adjust_vertex_position(
+                vertex, position, vertices_position, graph.get_ordering()
+            )
 
 
-def up_sweep_assignment(graph: Graph, vertices_position: Dict[Vertex, int]):
+def up_sweep_assignment(graph: Graph, vertices_position: dict[Vertex, int]) -> None:
     """
-        Assign positions to vertices in the graph using an up-sweep approach.
+    Assign positions to vertices in the graph using an up-sweep approach.
 
-        Parameters:
-         graph (Graph) -- The graph to assign positions to.
-         vertices_position (Dict[Vertex, int]) -- Dictionary mapping vertices to their positions.
+    Parameters:
+     graph (Graph) -- The graph to assign positions to.
+     vertices_position (Dict[Vertex, int]) -- Dictionary mapping vertices to their positions.
     """
 
     # Iterate over layers of the graph in reverse order
     for layer in range(graph.get_max_layer() - 1, 0, -1):
-
         layer_vertices = graph.get_ordering().get(layer, [])
         for vertex in layer_vertices:
-            outgoing_positions = [vertices_position.get(e.tail) for e in
-                                  graph.all_outgoing_edges(vertex)]
+            outgoing_positions = [
+                vertices_position.get(e.tail, 0)
+                for e in graph.all_outgoing_edges(vertex)
+            ]
             position = median_position(outgoing_positions)
-            vertices_position[vertex] = adjust_vertex_position(vertex, position, vertices_position,
-                                                               graph.get_ordering())
+            vertices_position[vertex] = adjust_vertex_position(
+                vertex, position, vertices_position, graph.get_ordering()
+            )
 
 
-def adjust_vertex_position(vertex: Vertex,
-                           position: int,
-                           positioned_vertices: Dict[Vertex, int],
-                           ordering: Dict[int, List[Vertex]]) -> int:
+def adjust_vertex_position(
+    vertex: Vertex,
+    position: int,
+    positioned_vertices: dict[Vertex, int],
+    ordering: dict[int, list[Vertex]],
+) -> int:
     """
     Adjusts the position of a vertex based on its neighbours within a layer.
 
@@ -431,43 +464,53 @@ def adjust_vertex_position(vertex: Vertex,
     Returns:
      (int) -- The adjusted position of the vertex.
     """
-    vertices_on_layer = ordering.get(vertex.layer)
+    vertices_on_layer = ordering.get(vertex.layer, [])
     leftmost = None
     rightmost = None
 
     # closest vertices already positioned to the left
-    leftmost_list = [v for v in vertices_on_layer if
-                     v in positioned_vertices and v != vertex and
-                     positioned_vertices.get(v) < positioned_vertices.get(vertex)]
+    leftmost_list = [
+        v
+        for v in vertices_on_layer
+        if v in positioned_vertices
+        and v != vertex
+        and positioned_vertices.get(v, 0) < positioned_vertices.get(vertex, 0)
+    ]
     if leftmost_list:
-        leftmost = max(leftmost_list, key=lambda x: positioned_vertices.get(x))
+        leftmost = max(leftmost_list, key=lambda x: positioned_vertices.get(x, 0))
 
     # closest vertices already positioned to the right
-    rightmost_list = [v for v in vertices_on_layer if
-                      v in positioned_vertices and v != vertex and
-                      positioned_vertices.get(v) > positioned_vertices.get(vertex)]
+    rightmost_list = [
+        v
+        for v in vertices_on_layer
+        if v in positioned_vertices
+        and v != vertex
+        and positioned_vertices.get(v, 0) > positioned_vertices.get(vertex, 0)
+    ]
     if rightmost_list:
-        rightmost = min(rightmost_list, key=lambda x: positioned_vertices.get(x))
+        rightmost = min(rightmost_list, key=lambda x: positioned_vertices.get(x, 0))
 
     vertex_width = 4
     vertex_offset = 4
-
-    min_x = positioned_vertices.get(leftmost, 0) + vertex_width + vertex_offset
-    max_x = positioned_vertices.get(rightmost,
-                                    len(positioned_vertices)) - vertex_width
+    min_x, max_x = 0, 0
+    if leftmost and rightmost:
+        min_x = positioned_vertices.get(leftmost, 0) + vertex_width + vertex_offset
+        max_x = (
+            positioned_vertices.get(rightmost, len(positioned_vertices)) - vertex_width
+        )
 
     return min(max(position, min_x), max_x)
 
 
-def median_position(vertices_position: List[Vertex]) -> int:
+def median_position(vertices_position: list[int]) -> int:
     """
-        Get the median position of a list of vertex positions.
+    Get the median position of a list of vertex positions.
 
-        Parameters:
-         vertices_position (List[Vertex]) -- A list of vertex positions.
+    Parameters:
+     vertices_position (List[Vertex]) -- A list of vertex positions.
 
-        Returns:
-         int -- The median position of the vertex positions.
+    Returns:
+     int -- The median position of the vertex positions.
     """
     if not vertices_position:
         return 0
@@ -475,7 +518,8 @@ def median_position(vertices_position: List[Vertex]) -> int:
     n = len(vertices_position)
 
     if n % 2 != 0:
-        return vertices_position[n // 2]
+        idx = n // 2
+        return vertices_position[idx]
     else:
         mid_r = vertices_position[n // 2]
         mid_l = vertices_position[(n // 2) - 1]

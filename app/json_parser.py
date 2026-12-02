@@ -1,24 +1,29 @@
 import json
-from typing import Dict
+
+from app.exceptions import InvalidJSONError
 
 
-class JSONParser:
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise InvalidJSONError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
 
-    def __init__(self, json_data: str) -> None:
-        """Initialise the JSONParser object with JSON data"""
-        self.json_data = json_data
 
-    def parse_json_data(self) -> Dict[str, str]:
-        """
-        Parse JSON data stored in the object.
-        Returns:
-        Dict[str, str] -- A dictionary containing the parsed JSON data.
-        Raises:
-        json.JSONDecodeError -- If there is an error decoding the JSON data.
-        """
-        try:
-            parsed_json = json.loads(self.json_data)
-            return parsed_json
-        except json.JSONDecodeError as e:
-            print(f"Error!!! Unable to decode. \n{e}")
-            return None
+def parse_json_data(data: str) -> object:
+    """
+    Parse a JSON string
+
+    Raises:
+      InvalidJSONError -- If text is not a valid json or has duplicate keys.
+    """
+    try:
+        parsed_json = json.loads(data, object_pairs_hook=_reject_duplicate_keys)
+        parsed_json = json.loads(data)
+        return parsed_json
+    except json.JSONDecodeError as e:
+        raise InvalidJSONError(f"line {e.lineno}, column {e.colno}: \n{e.msg}") from e
+    except RecursionError as e:
+        raise InvalidJSONError("nesting is too deep") from e

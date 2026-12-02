@@ -1,37 +1,47 @@
+import contextlib
+import os
+import tempfile
+from pathlib import Path
 
-class FileHandler:
-    
-    def read(self, path: str) -> str:
-        """
-        Read file content
-        Returns:
-        str -- The content of the file as a string, or None if an error occurs
-        Raises:
-        FileNotFoundError -- If the file specified by `path` does not exist.
-        IOError -- If an error occurs while reading the file.
-        """
-        try:
-            with open(path, "r") as file:
-                json_content = file.read()
-                return json_content
-        except FileNotFoundError as e:
-            print(f"File not found!!! \n {e}")
-            return None
-        except IOError:
-            print(f"An error occurred while reading file!.")
-            return None
+from app.exceptions import FileFormatError
 
-    def write(self, path: str, content: str) -> None:
-        """
-        Write content to a file
-        Raises:
-        PermissionError -- If the user does not have permission to write to the file.
-        Exception -- For any other unexpected error while accessing or writing to the file.
-        """
+
+def read(path: str) -> str:
+    """
+    Read and return file content
+
+    Raises:
+      OSError -- If file-related OS error occurs while reading the file.
+      FileFormatError -- If content cannot be decoded while reading the file.
+    """
+    try:
+        return Path(path).read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise FileFormatError(f"{path} is not a valid UTF-8 text") from e
+
+
+def write(path: str, content: str) -> None:
+    """
+    Write content to a file atomically.
+
+    Raises:
+      OSError -- If file-related OS error occurs.
+    """
+    target = Path(path)
+    fd, temp_name = tempfile.mkstemp(
+        dir=target.parent, prefix=f".{target.name}.", suffix=".tmp"
+    )
+    try:
         try:
-            with open(path, "w+") as file:
-                file.write(content)
-        except PermissionError as e:
-            print(f"Permission error while accessing file: {path} - {e}")
-        except Exception as e:
-            print(f"An error occurred while accessing file {path}: {e}")
+            file = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+            raise
+        with file:
+            file.write(content)
+        os.replace(temp_name, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temp_name)
+        raise

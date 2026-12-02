@@ -1,6 +1,6 @@
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
-from app import helper
+from app.constants import GLOBAL_PROP_KEYWORDS, TOP_LEVEL_KEYWORDS
 
 
 class Vertex:
@@ -40,44 +40,17 @@ class Vertex:
         self.position = position
 
     def __eq__(self, other: object) -> bool:
-        """Return True if both instances are equal, False if otherwise"""
-        return (
-            self.vertex_id == other.vertex_id
-            and self.label == other.label
-            and self.layer == other.layer
-            and self.vertex_type == other.vertex_type
-            and self.shape_fill == other.shape_fill
-            and self.shape_color == other.shape_color
-            and self.font_color == other.font_color
-            and self.position == other.position
-            and self.is_sink == other.is_sink
-            and self.is_dummy == other.is_dummy
-            and self.is_source == other.is_source
-        )
+        if not isinstance(other, Vertex):
+            return NotImplemented
+        return self.vertex_id == other.vertex_id
 
     def __ne__(self, other: object) -> bool:
-        """Return True if both instances are not equal, False if otherwise"""
         return not self == other
 
     def __hash__(self) -> int:
-        """Return the hash value of the Vertex object"""
-        return hash(
-            (
-                self.vertex_id,
-                self.label,
-                self.layer,
-                self.vertex_type,
-                self.position,
-                self.shape_fill,
-                self.shape_color,
-                self.is_source,
-                self.is_sink,
-                self.is_dummy,
-            )
-        )
+        return hash(self.vertex_id)
 
     def __repr__(self) -> str:
-        """Return a str representation of the Vertex object"""
         symbol = ""
         if self.is_source:
             symbol = "+"
@@ -106,73 +79,71 @@ class Edge:
         self.reversed = False
 
     def __eq__(self, other: object) -> bool:
-        """Return True if both instances are equal, False if otherwise"""
-        if isinstance(other, Edge):
-            return (
-                self.head == other.head
-                and self.tail == other.tail
-                and self.weight == other.weight
-                and self.reversed == other.reversed
-            )
-        return False
+        if not isinstance(other, Edge):
+            return NotImplemented
+        return (
+            self.head == other.head
+            and self.tail == other.tail
+            and self.weight == other.weight
+        )
 
     def __ne__(self, other: object) -> bool:
-        """Return True if both instances are not equal, False if otherwise"""
         return not self == other
 
     def __hash__(self) -> int:
-        """Return the hash value of the Edge object"""
         return hash((self.head, self.tail, self.weight))
 
     def __repr__(self) -> str:
-        """Return a str representation of the Vertex object"""
         return f"Edge({self.head} --{self.weight}-> {self.tail}) [is_back_edge = {self.reversed}]"
 
 
 class Graph:
-    def __init__(self, data: Dict[str, Dict[str, str]]) -> None:
+    def __init__(self, data: dict[str, Any]) -> None:
         """
         Initialize a Graph object.
 
         Args:
-            data (Dict[str,Dict[str,str]]) -- The parsed data to create the graph from.
+            data -- The validated data to create the graph from.
         """
-        self._parsed_data = data
-        self.vertices: List[Vertex] = []
+        self._validated_data = data
+        self.vertices: list[Vertex] = []
         self.orientation: str = ""
         self.font_color: str = ""
         self.shape_color: str = ""
         self.shape_fill: str = ""
         self.edge_color: str = ""
         self.set_graph_styles()
-        self.edges = self.create_edges(self.get_vertices_from_data(self._parsed_data))
-        self.ordering: Dict[int, List[Vertex]] = {}
+        self.edges = self.create_edges(self.get_vertices_from_data())
+        self.ordering: dict[int, list[Vertex]] = {}
 
-    def get_vertices_from_data(
-        self, data: Dict[str, Dict[str, str]]
-    ) -> Dict[str, Dict[str, str]]:
+    def get_vertices_from_data(self) -> dict[str, Any]:
         """
         Extract vertices data from the parsed data.
         Args:
-            data (Dict[str,Dict[str,str]]) -- The parsed data containing information about vertices.
+            data  -- The parsed data containing information about vertices.
         Returns:
-            Dict[str,Dict[str,str]] -- A dictionary containing only the vertices data, with their id as key.
+            dict[str,dict[str,str]] -- A dictionary containing only the vertices data, with their id as key.
         """
-        data_vertices = {
-            key: value
-            for key, value in data.items()
-            if key != "orientation" and key != "chartStyle"
+        vertices_from_data = {
+            key: val
+            for key, val in self._validated_data.items()
+            if key not in GLOBAL_PROP_KEYWORDS and key not in TOP_LEVEL_KEYWORDS
         }
-        all_vertices = {}
-        for details in data_vertices.values():
-            next_vertices = details.get("next", [])
-            for next_dict in next_vertices:
-                all_vertices[next_dict.get("id")] = {}
+        next_vertices: list[str] = []
+        for props in vertices_from_data.values():
+            next_value: list[dict[str, str]] | None = props.get("next")
 
-        for vertex_id in all_vertices:
-            if vertex_id not in data_vertices:
-                data_vertices[vertex_id] = {}
-        return data_vertices
+            if next_value:
+                for connection in next_value:
+                    v_id = connection.get("id")
+                    if v_id:
+                        next_vertices.append(v_id)
+
+        for vertex_id in next_vertices:
+            if vertex_id not in vertices_from_data:
+                vertices_from_data[vertex_id] = {}
+
+        return vertices_from_data
 
     def update_vertices(self) -> None:
         """Update the vertices list based on the edges."""
@@ -206,37 +177,41 @@ class Graph:
         vertex = Vertex(vertex_id, "dummy", "white", "black", font_color, label, layer)
         return vertex
 
-    def create_edges(self, data_vertices: Dict[str, Dict[str, str]]) -> List[Edge]:
+    def create_edges(self, data_vertices: dict[str, Any]) -> list[Edge]:
         """
         Create edges between vertices based on the provided data.
         Args:
-            data_vertices (Dict[str,Dict[str,str]]) -- Dictionary containing vertex IDs as keys and details as values.
+            data_vertices -- dictionary containing vertex IDs as keys and details as values.
         Returns:
-            List[Edge] -- List of edges created between vertices.
+            list[Edge] -- list of edges created between vertices.
         """
         vertex_mapping = self.create_vertices(data_vertices)
-        edges: List[Edge] = []
+        edges: list[Edge] = []
         for vertex_id, detail in data_vertices.items():
             next_vertices = detail.get("next", [])
             connected_nodes = [
                 (node.get("id", ""), node.get("edge", "")) for node in next_vertices
             ]
             head = vertex_mapping.get(vertex_id)
-            edges.extend(
-                [Edge(head, vertex_mapping[next_id]) for next_id, _ in connected_nodes]
-            )
-        helper.remove_duplicates(edges)
+            if head:
+                edges.extend(
+                    [
+                        Edge(head, vertex_mapping[next_id])
+                        for next_id, _ in connected_nodes
+                    ]
+                )
+        # helper.remove_duplicates(edges)
         return edges
 
     def create_vertices(
-        self, data_vertices: Dict[str, Dict[str, str]]
-    ) -> Dict[str, Vertex]:
+        self, data_vertices: dict[str, dict[str, str]]
+    ) -> dict[str, Vertex]:
         """
         Create vertices based on the provided data.
         Args:
-            data_vertices (Dict[str,Dict[str,str]]) -- Dictionary containing vertex IDs as keys and details as values.
+            data_vertices  -- dictionary containing vertex IDs as keys and details as values.
         Returns:
-            Dict[str,Vertex] -- Dictionary containing vertex IDs as keys and is corresponding Vertex as values.
+            dict[str,Vertex] -- Dictionary containing vertex IDs as keys and is corresponding Vertex as values.
         """
 
         vertex_mapping = {}
@@ -264,23 +239,23 @@ class Graph:
     def set_graph_styles(
         self,
     ) -> None:
-        self.orientation = self._parsed_data.get("orientation", "td")
-        self.font_color = self._parsed_data.get("fontColor", "black")
-        self.shape_color = self._parsed_data.get("shapeColor", "black")
-        self.shape_fill = self._parsed_data.get("shapeFill", "white")
-        self.edge_color = self._parsed_data.get("edgeColor", "black")
+        self.orientation = self._validated_data.get("orientation", "td")
+        self.font_color = self._validated_data.get("fontColor", "black")
+        self.shape_color = self._validated_data.get("shapeColor", "black")
+        self.shape_fill = self._validated_data.get("shapeFill", "white")
+        self.edge_color = self._validated_data.get("edgeColor", "black")
 
-    def all_outgoing_edges(self, vertex: Vertex) -> List[Edge]:
+    def all_outgoing_edges(self, vertex: Vertex) -> list[Edge]:
         """
         Get all outgoing edges of a given vertex.
         Args:
             vertex (Vertex) -- The vertex whose outgoing edges are to be retrieved.
         Returns:
-            List[Edge] -- List of outgoing edges from the given vertex
+            list[Edge] -- List of outgoing edges from the given vertex
         """
         return [edge for edge in self.edges if edge.head == vertex]
 
-    def all_incoming_edges(self, vertex: Vertex) -> List[Edge]:
+    def all_incoming_edges(self, vertex: Vertex) -> list[Edge]:
         """
         Get all incoming edges of a given vertex.
         Args:
@@ -290,7 +265,7 @@ class Graph:
         """
         return [edge for edge in self.edges if edge.tail == vertex]
 
-    def get_vertex(self, vertex_id: str) -> Vertex:
+    def get_vertex(self, vertex_id: str) -> Vertex | None:
         """
         Get a vertex by its ID.
         Args:
@@ -303,14 +278,14 @@ class Graph:
                 return v
         return None
 
-    def get_vertices(self) -> List[Vertex]:
+    def get_vertices(self) -> list[Vertex]:
         return self.vertices
 
-    def get_source_vertices(self) -> List[Vertex]:
+    def get_source_vertices(self) -> list[Vertex]:
         """
         Get vertices with no incoming edges.
         Returns:
-            List[Vertex] -- List of source vertices.
+            list[Vertex] -- list of source vertices.
         """
         source_vertices = []
         for vertex in self.vertices:
@@ -332,8 +307,8 @@ class Graph:
             max_layer = max(max_layer, vertex.layer)
         return max_layer
 
-    def get_ordering(self) -> Dict[int, List[Vertex]]:
+    def get_ordering(self) -> dict[int, list[Vertex]]:
         return self.ordering
 
-    def update_ordering(self, new_ordering: Dict[int, List[Vertex]]) -> None:
+    def update_ordering(self, new_ordering: dict[int, list[Vertex]]) -> None:
         self.ordering = new_ordering

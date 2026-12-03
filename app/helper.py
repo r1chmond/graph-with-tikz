@@ -1,8 +1,8 @@
 from collections import OrderedDict
-from typing import Any, List
+from typing import Any
 
 
-def remove_duplicates(elements: List[Any]) -> None:
+def remove_duplicates(elements: list[Any]) -> None:
     """
     Remove duplicate elements from a list(hashable elements).
     Args:

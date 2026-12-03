@@ -141,24 +141,14 @@ def add_dummy_vertices(graph: Graph) -> None:
             start_vertex = edge.head
             edges_require_dummies.append(copy.copy(edge))
             # Add a dummy vertex between the head and tail vertices
-            edge.head = graph.add_dummy_vertex(
-                f"*1{edge.head.vertex_id}{edge.tail.vertex_id}",
-                "dummy",
-                edge.tail.layer - 1,
-            )
-            edge.head.is_dummy = True
+            edge.head = graph.add_dummy_vertex(edge.tail.layer - 1)
             end_vertex = edge.head
             dummies_on_edge = [end_vertex]
 
             # Add additional dummy vertices to bridge the gap in layers
             dummy_layer = edge.tail.layer - 2
             for vertex_id in range(2, layer_diff):
-                new_vertex = graph.add_dummy_vertex(
-                    f"*{vertex_id}{edge.head.vertex_id}{edge.tail.vertex_id}",
-                    "dummy",
-                    dummy_layer,
-                )
-                new_vertex.is_dummy = True
+                new_vertex = graph.add_dummy_vertex(dummy_layer)
                 dummies_on_edge.append(new_vertex)
                 dummy_layer -= 1
 
@@ -173,10 +163,10 @@ def add_dummy_vertices(graph: Graph) -> None:
                     graph.add_edge(vertices[i], vertices[i - 1], 1, e.reversed)
                     break
 
-        graph.get_vertices().extend(
-            vertices
-        )  # update the graph's vertices with dummy vertices
-        helper.remove_duplicates(graph.get_vertices())
+        # graph.get_vertices().extend(
+        # vertices)
+        # update the graph's vertices with dummy vertices
+        # helper.remove_duplicates(graph.get_vertices())
 
 
 def init_ordering(graph: Graph) -> None:

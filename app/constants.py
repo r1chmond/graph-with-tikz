@@ -6,3 +6,4 @@ CONFIG = {
     "orientation": frozenset(["td", "dt", "lr", "rl"]),
     "type": frozenset(["decision", "process", "terminator", "io"]),
 }
+RESERVED_KEYWORDS = frozenset(["dummy"])

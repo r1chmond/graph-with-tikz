@@ -13,6 +13,7 @@ class Vertex:
         font_color: str,
         label: str = "",
         layer: int = 0,
+        is_dummy: bool = False,
         position: tuple[int, int] = (0, 0),
     ) -> None:
         """
@@ -27,7 +28,7 @@ class Vertex:
             layer (int, optional) -- The layer of the vertex (default 0).
             position (Tuple[int,int], optional) -- The position of the vertex (default (0,0)).
         """
-        self.vertex_id = vertex_id
+        self._vertex_id = vertex_id  # id doesnt change
         self.label = label
         self.layer = layer
         self.vertex_type = vertex_type
@@ -36,7 +37,7 @@ class Vertex:
         self.font_color = font_color
         self.is_source = False
         self.is_sink = False
-        self.is_dummy = False
+        self.is_dummy = is_dummy
         self.position = position
 
     def __eq__(self, other: object) -> bool:
@@ -44,11 +45,12 @@ class Vertex:
             return NotImplemented
         return self.vertex_id == other.vertex_id
 
-    def __ne__(self, other: object) -> bool:
-        return not self == other
-
     def __hash__(self) -> int:
         return hash(self.vertex_id)
+
+    @property
+    def vertex_id(self) -> str:
+        return self._vertex_id
 
     def __repr__(self) -> str:
         symbol = ""
@@ -56,12 +58,17 @@ class Vertex:
             symbol = "+"
         elif self.is_sink:
             symbol = "-"
-        return f"{symbol}{self.label}_{self.layer} pos({self.position})"
+        return f"{symbol}V<{self.vertex_id}>_{self.layer}"
 
 
 class Edge:
     def __init__(
-        self, head: Vertex, tail: Vertex, weight: int = 1, edge_color: str = "black"
+        self,
+        head: Vertex,
+        tail: Vertex,
+        weight: int = 1,
+        reversed: bool = False,
+        edge_color: str = "black",
     ) -> None:
         """
         Initialize an Edge object.
@@ -76,7 +83,7 @@ class Edge:
         self.tail = tail
         self.weight = weight
         self.edge_color = edge_color
-        self.reversed = False
+        self.reversed = reversed
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Edge):
@@ -87,14 +94,11 @@ class Edge:
             and self.weight == other.weight
         )
 
-    def __ne__(self, other: object) -> bool:
-        return not self == other
-
     def __hash__(self) -> int:
         return hash((self.head, self.tail, self.weight))
 
     def __repr__(self) -> str:
-        return f"Edge({self.head} --{self.weight}-> {self.tail}) [is_back_edge = {self.reversed}]"
+        return f"{self.head} --{self.weight}-> {self.tail}"
 
 
 class Graph:
@@ -112,6 +116,8 @@ class Graph:
         self.shape_color: str = ""
         self.shape_fill: str = ""
         self.edge_color: str = ""
+        self.dummy_count: int = 0
+        self.dummies: list[Vertex] = []
         self.set_graph_styles()
         self.edges = self.create_edges(self.get_vertices_from_data())
         self.ordering: dict[int, list[Vertex]] = {}
@@ -155,7 +161,7 @@ class Graph:
         return len(self.vertices)
 
     def add_edge(
-        self, head: Vertex, tail: Vertex, weight: int = 1, is_reversed: bool = False
+        self, head: Vertex, tail: Vertex, weight: int = 1, reversed: bool = False
     ) -> None:
         """
         Add a new edge to the graph.
@@ -166,15 +172,26 @@ class Graph:
             weight (int, optional) -- The weight of the edge (default 1).
             is_reversed (bool, optional) -- Whether the edge is reversed (default False).
         """
-        new_edge = Edge(head, tail, weight)
-        new_edge.reversed = is_reversed
+        new_edge = Edge(head, tail, weight, reversed)
         self.edges.append(new_edge)
-        self.update_vertices()
+        if head not in self.vertices:
+            self.vertices.append(head)
+        if tail not in self.vertices:
+            self.vertices.append(tail)
 
-    def add_dummy_vertex(
-        self, vertex_id: str, label: str, layer: int, font_color: str = "white"
-    ) -> Vertex:
-        vertex = Vertex(vertex_id, "dummy", "white", "black", font_color, label, layer)
+    def add_dummy_vertex(self, layer: int, font_color: str = "white") -> Vertex:
+        self.dummy_count += 1
+        vertex = Vertex(
+            f"dummy{self.dummy_count}",
+            "dummy",
+            "white",
+            "black",
+            font_color,
+            "dummy",
+            layer,
+            is_dummy=True,
+        )
+        self.dummies.append(vertex)
         return vertex
 
     def create_edges(self, data_vertices: dict[str, Any]) -> list[Edge]:
@@ -233,7 +250,7 @@ class Graph:
         new_vertex = Vertex(
             vertex_id, "terminator", "white", "black", "black", "default"
         )
-        self.get_vertices().append(new_vertex)
+        self.vertices.append(new_vertex)
         return new_vertex
 
     def set_graph_styles(

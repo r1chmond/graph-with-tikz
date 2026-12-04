@@ -5,9 +5,9 @@ from app.constants import (
     CONFIG,
     GLOBAL_PROP_KEYWORDS,
     NEXT_ENTRY_KEYWORDS,
+    RESERVED_KEYWORDS,
     TOP_LEVEL_KEYWORDS,
     VERTEX_PROP_KEYWORDS,
-    RESERVED_KEYWORDS,
 )
 from app.exceptions import InvalidJSONError, InvalidKeywordError, InvalidValueError
 
@@ -122,6 +122,10 @@ def _validate_vertex(vertex_id: str, props: dict[str, Any]) -> None:
         ):
             raise InvalidKeywordError(
                 f"Invalid vertex keyword {property!r} at vertex: {vertex_id}"
+            )
+        if any(vertex_id.startswith(keyword) for keyword in RESERVED_KEYWORDS):
+            raise InvalidValueError(
+                f"Invalid id name: {vertex_id}. ID cannot start with a reserved keyword."
             )
         if property == "next":
             _validate_next_entry(vertex_id, value)

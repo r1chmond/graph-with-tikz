@@ -211,7 +211,9 @@ def test_invalid_vertex_value_is_validated() -> None:
 
 
 def test_user_id_with_the_reserved_prefix_is_rejected() -> None:
-    pass
+    input_next = {"dummy1": {"type": "process"}}
+    with pytest.raises(InvalidValueError, match="Invalid id name"):
+        _validate_vertex("dummy1", input_next["dummy1"])
 
 
 # ====================

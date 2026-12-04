@@ -7,6 +7,7 @@ from app.constants import (
     NEXT_ENTRY_KEYWORDS,
     TOP_LEVEL_KEYWORDS,
     VERTEX_PROP_KEYWORDS,
+    RESERVED_KEYWORDS,
 )
 from app.exceptions import InvalidJSONError, InvalidKeywordError, InvalidValueError
 
@@ -132,10 +133,16 @@ def _validate_vertex(vertex_id: str, props: dict[str, Any]) -> None:
 
 def _validate_next_entry(vertex_id: str, value: list[dict[str, str]]) -> None:
     for connection in value:
-        for key in connection:
+        for key, val in connection.items():
             if key not in NEXT_ENTRY_KEYWORDS:
                 raise InvalidKeywordError(
                     f"Invalid next keyword {key!r} at vertex: {vertex_id}"
+                )
+            if key == "id" and any(
+                val.startswith(keyword) for keyword in RESERVED_KEYWORDS
+            ):
+                raise InvalidValueError(
+                    f"Invalid id name: {val}. ID cannot start with a reserved keyword."
                 )
 
 

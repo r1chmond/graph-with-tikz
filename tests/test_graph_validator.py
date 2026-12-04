@@ -164,6 +164,12 @@ def test_invalid_next_is_validated() -> None:
         _validate_next_entry("id", input_next)
 
 
+def test_next_where_id_starts_with_dummy_is_rejected() -> None:
+    input_next = [{"id": "dummy1", "edge": "move"}]
+    with pytest.raises(InvalidValueError, match="Invalid id name"):
+        _validate_next_entry("id", input_next)
+
+
 # ====================
 # validate vertex tests
 # ====================

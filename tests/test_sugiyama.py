@@ -55,7 +55,7 @@ def test_dummy_ids_are_the_same_on_every_run(graph: Graph) -> None:
     add_dummy_vertices(longest_path_layer_assigment(first_graph))
     second_graph = Graph(validated_data)
     add_dummy_vertices(longest_path_layer_assigment(second_graph))
-    first_graph_dummies = [v for v in first_graph.vertices if v.is_dummy]
-    second_graph_dummies = [v for v in second_graph.vertices if v.is_dummy]
-    assert len(first_graph_dummies) == len(second_graph_dummies) == 3
-    assert first_graph_dummies == second_graph_dummies
+    assert first_graph.dummies == second_graph.dummies
+    assert len({v.vertex_id for v in first_graph.dummies}) == 3
+    assert len({v.vertex_id for v in second_graph.dummies}) == 3
+    assert first_graph.dummy_count == second_graph.dummy_count == 3

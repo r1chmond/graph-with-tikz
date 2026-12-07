@@ -1,7 +1,8 @@
 import pytest
 
+from typing import Any
 from app.graph import Vertex
-from tests.seed import make_vertex
+from tests.seed import make_vertex, make_edge
 
 
 class _EqualToAll:
@@ -69,3 +70,66 @@ def test_vertex_id_reassign_raises_attribute_error() -> None:
         vertex.vertex_id = "2"  # type: ignore[misc]
 
     assert vertex.vertex_id == "1"
+
+
+# ================
+# Edge tests
+# ================
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        ({"reversed": False, "weight": 1}, {"reversed": True, "weight": 1}),
+        ({"reversed": False, "weight": 2}, {"reversed": False, "weight": 1}),
+    ],
+)
+def test_edges_with_different_values_but_head_and_tail_reversed_are_same(
+    first: dict[str, Any], second: dict[str, Any]
+) -> None:
+    first_edge = make_edge(head_v_id="1", tail_v_id="2", **first)
+    second_edge = make_edge(head_v_id="1", tail_v_id="2", **second)
+
+    assert first_edge == second_edge
+    assert hash(first_edge) == hash(second_edge)
+
+
+def test_edges_with_different_heads_are_not_equal() -> None:
+    first_edge = make_edge(head_v_id="1", tail_v_id="3")
+    second_edge = make_edge(head_v_id="2", tail_v_id="3")
+
+    assert first_edge != second_edge
+
+
+def test_edges_with_different_tails_are_not_equal() -> None:
+    first_edge = make_edge(head_v_id="1", tail_v_id="3")
+    second_edge = make_edge(head_v_id="1", tail_v_id="2")
+
+    assert first_edge != second_edge
+
+
+def test_edge_comparison_with_other_types_is_deferred_to_the_other_operand() -> None:
+    edge = make_edge(head_v_id="1", tail_v_id="3")
+    assert (edge == _EqualToAll()) is True
+    assert (_EqualToAll() == edge) is True
+
+
+def test_edge_set_keeps_the_first_object_for_a_repeated_id() -> None:
+    first_edge = make_edge(head_v_id="1", tail_v_id="2")
+    second_edge = make_edge(head_v_id="1", tail_v_id="2")
+    edges = {first_edge}
+    edges.add(second_edge)
+    assert len(edges) == 1
+    assert next(iter(edges)) == first_edge
+    assert second_edge in edges
+
+
+def test_edge_dict_keeps_the_first_key_but_takes_the_new_value() -> None:
+    first_edge = make_edge(head_v_id="1", tail_v_id="2")
+    second_edge = make_edge(head_v_id="1", tail_v_id="2")
+    edges = {first_edge: 1}
+    edges[second_edge] = 2
+
+    assert len(edges) == 1
+    assert next(iter(edges)) == first_edge
+    assert edges[first_edge] == edges[second_edge] == 2

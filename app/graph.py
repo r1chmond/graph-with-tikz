@@ -74,10 +74,10 @@ class Edge:
         Initialize an Edge object.
 
         Args:
-            head (Vertex) -- The head vertex of the edge.
-            tail (Vertex) -- The tail vertex of the edge.
-            weight (int, optional) -- The weight of the edge (default 1).
-            edge_color (str, optional) -- The color of the edge (default "black").
+            head -- The head vertex of the edge.
+            tail -- The tail vertex of the edge.
+            weight  -- The weight of the edge (default 1).
+            edge_color  -- The color of the edge (default "black").
         """
         self.head = head
         self.tail = tail
@@ -88,14 +88,10 @@ class Edge:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Edge):
             return NotImplemented
-        return (
-            self.head == other.head
-            and self.tail == other.tail
-            and self.weight == other.weight
-        )
+        return self.head == other.head and self.tail == other.tail
 
     def __hash__(self) -> int:
-        return hash((self.head, self.tail, self.weight))
+        return hash((self.head, self.tail))
 
     def __repr__(self) -> str:
         return f"{self.head} --{self.weight}-> {self.tail}"

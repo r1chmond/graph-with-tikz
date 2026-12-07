@@ -62,7 +62,7 @@ def dfs_cycle_removal(graph: Graph) -> None:
     visited: set[Vertex] = set()
     stacked: set[Vertex] = set()
 
-    for v in graph.get_vertices():
+    for v in graph.vertices:
         dfs_visit(graph, v, visited, stacked)
 
 
@@ -85,7 +85,7 @@ def topological_ordering(graph: Graph) -> list[Vertex]:
     source_vertices = (
         graph.get_source_vertices()
         if graph.get_source_vertices()
-        else copy.copy(graph.get_vertices())
+        else copy.copy(graph.vertices)
     )
     marked = set()
     while source_vertices:
@@ -262,7 +262,7 @@ def sifting(graph: Graph) -> None:
     max_iterations = 10
     vertices_degree = []
     # get the degree of each vertex
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         incoming = len(graph.all_incoming_edges(vertex))
         outgoing = len(graph.all_outgoing_edges(vertex))
         degree = incoming + outgoing
@@ -518,21 +518,21 @@ def median_position(vertices_position: list[int]) -> int:
 
 def right_to_left(graph: Graph) -> None:
     """90 degrees counterclockwise rotation of the graph(graph has the bottom to top orientation)"""
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         x, y = vertex.position
         vertex.position = -y, x
 
 
 def left_to_right(graph: Graph) -> None:
     """90 degrees clockwise rotation of the graph(graph has the bottom to top orientation)"""
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         x, y = vertex.position
         vertex.position = y, -x
 
 
 def top_to_bottom(graph: Graph) -> None:
     """Reflection in the x_axis of the graph(graph has the bottom to top orientation)"""
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         _, y = vertex.position
         vertex.position = _, -y
 

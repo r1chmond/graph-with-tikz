@@ -1,8 +1,9 @@
+from typing import Any
+
 import pytest
 
-from typing import Any
-from app.graph import Vertex
-from tests.seed import make_vertex, make_edge
+from app.graph import Vertex, Graph
+from tests.seed import make_edge, make_vertex
 
 
 class _EqualToAll:
@@ -133,3 +134,40 @@ def test_edge_dict_keeps_the_first_key_but_takes_the_new_value() -> None:
     assert len(edges) == 1
     assert next(iter(edges)) == first_edge
     assert edges[first_edge] == edges[second_edge] == 2
+
+
+# ================
+# Graph tests
+# ================
+
+
+def test_graph_creates_the_correct_number_of_vertices() -> None:
+    validated_data = {
+        "1": {"next": [{"id": "2"}, {"id": "4"}]},
+        "2": {"next": [{"id": "3"}]},
+    }
+    graph = Graph(validated_data)
+
+    assert len(graph.vertices) == 4
+
+
+def test_graph_creates_the_correct_number_of_edges() -> None:
+    validated_data = {
+        "1": {"next": [{"id": "2"}, {"id": "4"}]},
+        "2": {"next": [{"id": "3"}]},
+    }
+    graph = Graph(validated_data)
+
+    assert len(graph.edges) == 3
+
+
+def test_graph_vertices_and_edges_are_deterministic() -> None:
+    validated_data = {
+        "1": {"next": [{"id": "2"}, {"id": "4"}]},
+        "2": {"next": [{"id": "3"}]},
+    }
+    first_graph = Graph(validated_data)
+    second_graph = Graph(validated_data)
+
+    assert {v for v in first_graph.vertices} == {v for v in second_graph.vertices}
+    assert {v for v in first_graph.edges} == {v for v in second_graph.edges}

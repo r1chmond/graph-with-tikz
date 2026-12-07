@@ -121,10 +121,11 @@ class Graph:
     def get_vertices_from_data(self) -> dict[str, Any]:
         """
         Extract vertices data from the parsed data.
+
         Args:
             data  -- The parsed data containing information about vertices.
         Returns:
-            dict[str,dict[str,str]] -- A dictionary containing only the vertices data, with their id as key.
+            dict -- A dictionary containing only the vertices data, with their id as key.
         """
         vertices_from_data = {
             key: val
@@ -163,10 +164,10 @@ class Graph:
         Add a new edge to the graph.
 
         Args:
-            head (Vertex) -- The head vertex of the edge.
-            tail (Vertex) -- The tail vertex of the edge.
-            weight (int, optional) -- The weight of the edge (default 1).
-            is_reversed (bool, optional) -- Whether the edge is reversed (default False).
+            head -- The head vertex of the edge.
+            tail  -- The tail vertex of the edge.
+            weight  -- The weight of the edge (default 1).
+            is_reversed -- Whether the edge is reversed (default False).
         """
         new_edge = Edge(head, tail, weight, reversed)
         self.edges.append(new_edge)
@@ -193,12 +194,13 @@ class Graph:
     def create_edges(self, data_vertices: dict[str, Any]) -> list[Edge]:
         """
         Create edges between vertices based on the provided data.
+
         Args:
             data_vertices -- dictionary containing vertex IDs as keys and details as values.
         Returns:
-            list[Edge] -- list of edges created between vertices.
+            list -- list of edges created between vertices.
         """
-        vertex_mapping = self.create_vertices(data_vertices)
+        vertex_mapping = self._create_vertices(data_vertices)
         edges: list[Edge] = []
         for vertex_id, detail in data_vertices.items():
             next_vertices = detail.get("next", [])
@@ -216,15 +218,14 @@ class Graph:
         # helper.remove_duplicates(edges)
         return edges
 
-    def create_vertices(
-        self, data_vertices: dict[str, dict[str, str]]
-    ) -> dict[str, Vertex]:
+    def _create_vertices(self, data_vertices: dict[str, Any]) -> dict[str, Vertex]:
         """
         Create vertices based on the provided data.
+
         Args:
             data_vertices  -- dictionary containing vertex IDs as keys and details as values.
         Returns:
-            dict[str,Vertex] -- Dictionary containing vertex IDs as keys and is corresponding Vertex as values.
+            dict -- Dictionary containing vertex IDs as keys and is corresponding Vertex as values.
         """
 
         vertex_mapping = {}
@@ -261,44 +262,45 @@ class Graph:
     def all_outgoing_edges(self, vertex: Vertex) -> list[Edge]:
         """
         Get all outgoing edges of a given vertex.
+
         Args:
-            vertex (Vertex) -- The vertex whose outgoing edges are to be retrieved.
+            vertex -- The vertex whose outgoing edges are to be retrieved.
         Returns:
-            list[Edge] -- List of outgoing edges from the given vertex
+            list -- List of outgoing edges from the given vertex
         """
         return [edge for edge in self.edges if edge.head == vertex]
 
     def all_incoming_edges(self, vertex: Vertex) -> list[Edge]:
         """
         Get all incoming edges of a given vertex.
+
         Args:
-            vertex (Vertex) -- The vertex whose incoming edges are to be retrieved.
+            vertex -- The vertex whose incoming edges are to be retrieved.
         Returns:
-            List[Edge] -- List of incoming edges from the given vertex
+            List -- List of incoming edges from the given vertex
         """
         return [edge for edge in self.edges if edge.tail == vertex]
 
     def get_vertex(self, vertex_id: str) -> Vertex | None:
         """
         Get a vertex by its ID.
+
         Args:
-            vertex_id (str) -- The ID of the vertex to retrieve.
+            vertex_id  -- The ID of the vertex to retrieve.
         Returns:
-            Vertex or None -- The vertex with the given ID if found, otherwise None.
+            Vertex -- The vertex with the given ID if found, otherwise None.
         """
         for v in self.vertices:
             if vertex_id == v.vertex_id:
                 return v
         return None
 
-    def get_vertices(self) -> list[Vertex]:
-        return self.vertices
-
     def get_source_vertices(self) -> list[Vertex]:
         """
         Get vertices with no incoming edges.
+
         Returns:
-            list[Vertex] -- list of source vertices.
+            list -- list of source vertices.
         """
         source_vertices = []
         for vertex in self.vertices:
@@ -312,6 +314,7 @@ class Graph:
     ) -> int:
         """
         Get the maximum layer among all vertices.
+
         Returns:
             int -- The maximum layer value found among all vertices
         """

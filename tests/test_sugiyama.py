@@ -1,5 +1,66 @@
 from app.graph import Graph, Vertex
-from app.sugiyama import add_dummy_vertices, longest_path_layer_assigment
+from app.helper import is_acyclic
+from app.sugiyama import (
+    add_dummy_vertices,
+    dfs_cycle_removal,
+    longest_path_layer_assigment,
+)
+
+# ====================
+# dfs cycle removal tests
+# ====================
+
+
+def test_edges_remain_the_same_when_graph_is_without_cycle() -> None:
+    validated_data = {
+        "A": {"next": [{"id": "B"}, {"id": "E"}]},
+        "B": {"next": [{"id": "C"}]},
+        "C": {"next": [{"id": "D"}]},
+    }
+    graph = Graph(validated_data)
+    before = {(e.head, e.tail, e.reversed) for e in graph.edges}
+    dfs_cycle_removal(graph)
+    after = {(e.head, e.tail, e.reversed) for e in graph.edges}
+    assert before == after
+
+
+def test_edge_reversal_in_graph_with_a_single_cycle() -> None:
+    validated_data = {
+        "A": {"next": [{"id": "B"}, {"id": "E"}]},
+        "B": {"next": [{"id": "C"}]},
+        "C": {"next": [{"id": "A"}]},
+    }
+    graph = Graph(validated_data)
+    dfs_cycle_removal(graph)
+    reversed_edges = [e for e in graph.edges if e.reversed]
+    assert len(reversed_edges) == 1
+    assert is_acyclic(graph)
+    assert reversed_edges[0].head in graph.vertices
+    assert reversed_edges[0].tail in graph.vertices
+
+
+def test_edge_reversal_in_graph_with_a_multiple_cycles() -> None:
+    validated_data = {
+        "A": {"next": [{"id": "B"}, {"id": "E"}]},
+        "B": {"next": [{"id": "C"}]},
+        "C": {"next": [{"id": "A"}]},
+        "D": {"next": [{"id": "F"}]},
+        "F": {"next": [{"id": "G"}]},
+        "G": {"next": [{"id": "D"}]},
+    }
+    graph = Graph(validated_data)
+    dfs_cycle_removal(graph)
+    reversed_edges = [e for e in graph.edges if e.reversed]
+    assert len(reversed_edges) == 2
+    assert is_acyclic(graph)
+    assert all(
+        (e.head in graph.vertices and e.tail in graph.vertices) for e in reversed_edges
+    )
+
+
+# ====================
+# add dummy vertices tests
+# ====================
 
 
 def test_dummies_on_different_long_edges_have_distinct_ids(

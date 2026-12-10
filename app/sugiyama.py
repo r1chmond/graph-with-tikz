@@ -23,33 +23,33 @@ def draw_graph(current_filepath: str) -> Graph:
 
 
 def dfs_visit(
-    graph: Graph, vertex: Vertex, visited: set[Vertex], stacked: set[Vertex]
+    graph: Graph, src: Vertex, visited: set[Vertex], stacked: set[Vertex]
 ) -> None:
     """
     Performs a depth-first search (DFS) visit on the given vertex in the graph.
 
     Args:
-     graph (Graph) -- The graph to perform DFS on.
-     vertex (Vertex) -- The vertex to start the DFS visit from.
-     visited (set[Vertex]) -- A set of vertices already visited during the DFS.
-     stacked (set[Vertex]) -- A set of vertices currently in the DFS call stack.
+     graph  -- The graph to perform DFS on.
+     src  -- The vertex to start the DFS visit from.
+     visited -- A set of vertices already visited during the DFS.
+     stacked -- A set of vertices currently in the DFS call stack.
 
     Note:
      This function modifies the visited and stacked sets in place.
      It modifies the graph by setting the `reversed` attribute of certain edges.
     """
-    if vertex not in visited:
-        visited.add(vertex)
-        stacked.add(vertex)
+    if src not in visited:
+        visited.add(src)
+        stacked.add(src)
 
-        for edge in graph.all_outgoing_edges(vertex):
+        for edge in graph.all_outgoing_edges(src):
             if edge.tail in stacked:
                 edge.reversed = True
                 edge.head, edge.tail = edge.tail, edge.head
             else:
                 dfs_visit(graph, edge.tail, visited, stacked)
 
-        stacked.remove(vertex)
+        stacked.remove(src)
 
 
 def dfs_cycle_removal(graph: Graph) -> None:
@@ -57,7 +57,7 @@ def dfs_cycle_removal(graph: Graph) -> None:
     Uses dfs visits to remove cycles in the given graph.
 
     Args:
-     graph (Graph) -- The graph to perform cycle removal on.
+     graph -- The graph to perform cycle removal on.
     """
     visited: set[Vertex] = set()
     stacked: set[Vertex] = set()

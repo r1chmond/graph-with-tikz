@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from app.graph import Vertex, Graph
+from app.graph import Graph, Vertex
 from tests.seed import make_edge, make_vertex
 
 

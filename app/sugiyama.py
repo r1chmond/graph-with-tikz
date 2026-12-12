@@ -3,7 +3,7 @@ from collections import defaultdict, deque
 
 from app import helper
 from app.data import load_graph_data
-from app.graph import Graph, Vertex
+from app.graph import Edge, Graph, Vertex
 
 
 def draw_graph(current_filepath: str) -> Graph:
@@ -72,26 +72,23 @@ def topological_ordering(graph: Graph) -> list[Vertex]:
     using Kahn's algorithm.
 
     Args:
-     graph (Graph) -- The directed acyclic graph to perform topological ordering on.
+     graph -- The directed acyclic graph to perform topological ordering on.
 
     Returns:
-     List[Vertex] -- A list of vertices in topological order.
+     -- A list of vertices in topological order.
 
-    Note:
-     The time complexity of Kahn's algorithm is O(|V| + |E|), where |V| is the number of vertices
-      and |E| is the number of edges in the graph.
     """
-    sorted_vertices = []
+    sorted_vertices: list[Vertex] = []
     source_vertices = (
-        graph.get_source_vertices()
+        copy.copy(graph.get_source_vertices())
         if graph.get_source_vertices()
         else copy.copy(graph.vertices)
     )
-    marked = set()
+    marked: set[Edge] = set()
     while source_vertices:
-        vertex = source_vertices.pop()
-        sorted_vertices.append(vertex)
-        for edge in graph.all_outgoing_edges(vertex):
+        src = source_vertices.pop()
+        sorted_vertices.append(src)
+        for edge in graph.all_outgoing_edges(src):
             if edge not in marked:
                 marked.add(edge)
                 tail = edge.tail
@@ -107,7 +104,7 @@ def longest_path_layer_assigment(graph: Graph) -> Graph:
     Assigns layers to vertices in a graph based on the longest path algorithm.
 
     Args:
-     graph (Graph) -- The graph for which layers are to be assigned.
+     graph -- The graph for which layers are to be assigned.
 
     Returns:
      Graph -- The graph with layers assigned to vertices.
@@ -191,7 +188,7 @@ def init_ordering(graph: Graph) -> None:
             return
         visited.add(current_vertex)
         ordered_vertices[current_vertex.layer].append(current_vertex)
-        helper.remove_duplicates(ordered_vertices[current_vertex.layer])
+        # helper.remove_duplicates(ordered_vertices[current_vertex.layer])
         for edge in graph.all_outgoing_edges(current_vertex):
             dfs(edge.tail)
 

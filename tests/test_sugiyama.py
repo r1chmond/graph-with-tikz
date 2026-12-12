@@ -1,3 +1,7 @@
+from typing import Any
+
+import pytest
+
 from app.graph import Graph, Vertex
 from app.helper import is_acyclic
 from app.sugiyama import (
@@ -56,6 +60,137 @@ def test_edge_reversal_in_graph_with_a_multiple_cycles() -> None:
     assert all(
         (e.head in graph.vertices and e.tail in graph.vertices) for e in reversed_edges
     )
+
+
+# ====================
+# longest path layer assignment tests
+# ====================
+
+
+@pytest.mark.parametrize(
+    "data, expected_layers",
+    [
+        ({"A": {}, "B": {}, "C": {}}, {"A": 1, "B": 1, "C": 1}),
+        (
+            {"A": {"next": [{"id": "B"}]}, "B": {"next": [{"id": "C"}]}},
+            {"A": 1, "B": 2, "C": 3},
+        ),
+        (
+            {
+                "A": {"next": [{"id": "B"}, {"id": "D"}]},
+                "B": {"next": [{"id": "C"}, {"id": "E"}]},
+                "D": {"next": [{"id": "E"}]},
+            },
+            {"A": 1, "B": 2, "D": 2, "C": 3, "E": 3},
+        ),
+        (
+            {
+                "A": {"next": [{"id": "B"}, {"id": "E"}]},
+                "B": {"next": [{"id": "C"}]},
+                "C": {"next": [{"id": "D"}]},
+                "E": {"next": [{"id": "D"}]},
+            },
+            {"A": 1, "B": 2, "E": 2, "C": 3, "D": 4},
+        ),
+        (
+            {
+                "B": {"next": [{"id": "C"}]},
+                "A": {"next": [{"id": "B"}, {"id": "F"}]},
+                "F": {"next": [{"id": "D"}]},
+                "C": {"next": [{"id": "D"}]},
+            },
+            {"A": 1, "B": 2, "F": 2, "C": 3, "D": 4},
+        ),
+    ],
+)
+def test_each_vertex_gets_its_expected_layer(
+    data: dict[str, Any], expected_layers: dict[str, int]
+) -> None:
+    graph = Graph(data)
+    _ = longest_path_layer_assigment(graph)
+    assert {v.vertex_id: v.layer for v in graph.vertices} == expected_layers
+
+
+@pytest.mark.parametrize(
+    "data, expected",
+    [
+        (
+            {
+                "A": {"next": [{"id": "B"}, {"id": "E"}]},
+                "B": {"next": [{"id": "C"}]},
+                "C": {"next": [{"id": "D"}]},
+                "E": {"next": [{"id": "D"}]},
+            },
+            {"A": 1, "B": 2, "E": 2, "C": 3, "D": 4},
+        ),
+    ],
+)
+def test_longest_path_wins_over_a_shortcut_edge(
+    data: dict[str, Any], expected: dict[str, int]
+) -> None:
+    graph = Graph(data)
+    _ = longest_path_layer_assigment(graph)
+    assert {v.vertex_id: v.layer for v in graph.vertices} == expected
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"A": {}, "B": {}, "C": {}},
+        {"A": {"next": [{"id": "B"}]}, "B": {"next": [{"id": "C"}]}},
+        {
+            "A": {"next": [{"id": "B"}, {"id": "D"}]},
+            "B": {"next": [{"id": "C"}, {"id": "E"}]},
+            "D": {"next": [{"id": "E"}]},
+        },
+        {
+            "A": {"next": [{"id": "B"}, {"id": "E"}]},
+            "B": {"next": [{"id": "C"}]},
+            "C": {"next": [{"id": "D"}]},
+            "E": {"next": [{"id": "D"}]},
+        },
+        {
+            "B": {"next": [{"id": "C"}]},
+            "A": {"next": [{"id": "B"}, {"id": "F"}]},
+            "F": {"next": [{"id": "D"}]},
+            "C": {"next": [{"id": "D"}]},
+        },
+    ],
+)
+def test_every_edge_goes_to_a_strictly_higher_layer(data: dict[str, Any]) -> None:
+    graph = Graph(data)
+    _ = longest_path_layer_assigment(graph)
+    assert all(e.head.layer < e.tail.layer for e in graph.edges)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"A": {}, "B": {}, "C": {}},
+        {"A": {"next": [{"id": "B"}]}, "B": {"next": [{"id": "C"}]}},
+        {
+            "A": {"next": [{"id": "B"}, {"id": "D"}]},
+            "B": {"next": [{"id": "C"}, {"id": "E"}]},
+            "D": {"next": [{"id": "E"}]},
+        },
+        {
+            "A": {"next": [{"id": "B"}, {"id": "E"}]},
+            "B": {"next": [{"id": "C"}]},
+            "C": {"next": [{"id": "D"}]},
+            "E": {"next": [{"id": "D"}]},
+        },
+        {
+            "B": {"next": [{"id": "C"}]},
+            "A": {"next": [{"id": "B"}, {"id": "F"}]},
+            "F": {"next": [{"id": "D"}]},
+            "C": {"next": [{"id": "D"}]},
+        },
+    ],
+)
+def test_source_vertices_are_on_the_first_layer(data: dict[str, Any]) -> None:
+    graph = Graph(data)
+    _ = longest_path_layer_assigment(graph)
+    assert all(v.layer == 1 for v in graph.get_source_vertices())
 
 
 # ====================

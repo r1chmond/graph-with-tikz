@@ -1,6 +1,6 @@
 from typing import Any
 
-from app.graph import Vertex, Edge
+from app.graph import Edge, Vertex
 
 
 def make_vertex(vertex_id: str = "1", **overrides: Any) -> Vertex:

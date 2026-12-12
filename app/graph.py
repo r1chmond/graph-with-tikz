@@ -116,6 +116,7 @@ class Graph:
         self.dummies: list[Vertex] = []
         self.set_graph_styles()
         self.edges = self.create_edges(self.get_vertices_from_data())
+        self.source_vertices: list[Vertex] = []
         self.ordering: dict[int, list[Vertex]] = {}
 
     def get_vertices_from_data(self) -> dict[str, Any]:
@@ -302,12 +303,14 @@ class Graph:
         Returns:
             list -- list of source vertices.
         """
-        source_vertices = []
-        for vertex in self.vertices:
-            if len(self.all_incoming_edges(vertex)) == 0:
-                vertex.is_source = True
-                source_vertices.append(vertex)
-        return source_vertices
+        if self.source_vertices:
+            return self.source_vertices
+        else:
+            for vertex in self.vertices:
+                if len(self.all_incoming_edges(vertex)) == 0:
+                    vertex.is_source = True
+                    self.source_vertices.append(vertex)
+            return self.source_vertices
 
     def get_max_layer(
         self,

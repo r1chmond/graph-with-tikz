@@ -209,6 +209,43 @@ def test_dummies_on_different_long_edges_have_distinct_ids(
     assert {v.vertex_id for v in created} == {v.vertex_id for v in surviving}
 
 
+def test_dummies_on_different_long_edges_inherit_correct_reversed_value() -> None:
+    validated_data = {
+        "A": {"next": [{"id": "B"}, {"id": "C"}]},
+        "B": {"next": [{"id": "C"}]},
+        "D": {"next": [{"id": "E"}, {"id": "C"}]},
+        "E": {"next": [{"id": "C"}]},
+    }
+    graph = Graph(validated_data)
+    longest_path_layer_assigment(graph)
+
+    # set A->C as reversed
+    ac_edge = next(
+        edge
+        for edge in graph.edges
+        if edge.head.vertex_id == "A" and edge.tail.vertex_id == "C"
+    )
+    ac_edge.reversed = True
+    dc_edge = next(
+        edge
+        for edge in graph.edges
+        if edge.head.vertex_id == "D" and edge.tail.vertex_id == "C"
+    )
+    add_dummy_vertices(graph)
+
+    ac_dummy = ac_edge.tail
+    dc_dummy = dc_edge.tail
+
+    ac_chain = [e for e in graph.edges if e.head == ac_dummy or e.tail == ac_dummy]
+    dc_chain = [e for e in graph.edges if e.head == dc_dummy or e.tail == dc_dummy]
+
+    print(f"====== AC Chain\n {ac_chain}")
+    print(f"====== DC Chain\n {dc_chain}")
+
+    assert all(e.reversed for e in ac_chain)
+    assert all(not e.reversed for e in dc_chain)
+
+
 def test_dummies_on_one_long_edge_have_distinct_ids() -> None:
     validated_data = {
         "A": {"next": [{"id": "B"}, {"id": "E"}]},

@@ -94,7 +94,7 @@ class Edge:
         return hash((self.head, self.tail))
 
     def __repr__(self) -> str:
-        return f"{self.head} --{self.weight}-> {self.tail}"
+        return f"{self.head} --{self.weight}-> {self.tail}.{self.reversed}"
 
 
 class Graph:
@@ -190,6 +190,7 @@ class Graph:
             is_dummy=True,
         )
         self.dummies.append(vertex)
+        self.vertices.append(vertex)
         return vertex
 
     def create_edges(self, data_vertices: dict[str, Any]) -> list[Edge]:

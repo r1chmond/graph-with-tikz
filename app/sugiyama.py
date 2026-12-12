@@ -127,43 +127,28 @@ def add_dummy_vertices(graph: Graph) -> None:
     Args:
      graph (Graph) -- The graph to which dummy vertices are to be added.
     """
-    dummies = []
-    edges_require_dummies = []
+    dummies: list[tuple[list[Vertex], bool]] = []
 
-    # Iterate through all edges in the graph
     for edge in graph.edges:
         layer_diff = edge.tail.layer - edge.head.layer
 
         if layer_diff > 1:
-            start_vertex = edge.head
-            edges_require_dummies.append(copy.copy(edge))
-            # Add a dummy vertex between the head and tail vertices
-            edge.head = graph.add_dummy_vertex(edge.tail.layer - 1)
-            end_vertex = edge.head
-            dummies_on_edge = [end_vertex]
+            end_vertex = edge.tail
+            edge.tail = graph.add_dummy_vertex(edge.head.layer + 1)
+            start_vertex = edge.tail
+            dummies_on_edge = [start_vertex]
 
-            # Add additional dummy vertices to bridge the gap in layers
-            dummy_layer = edge.tail.layer - 2
-            for vertex_id in range(2, layer_diff):
-                new_vertex = graph.add_dummy_vertex(dummy_layer)
+            for layer in range(edge.tail.layer + 1, end_vertex.layer):
+                new_vertex = graph.add_dummy_vertex(layer)
                 dummies_on_edge.append(new_vertex)
-                dummy_layer -= 1
 
-            dummies_on_edge.append(start_vertex)
-            dummies.append(dummies_on_edge)
+            dummies_on_edge.append(end_vertex)
+            dummies.append((dummies_on_edge, edge.reversed))
 
     # Add edges between dummy vertices to maintain connectivity
-    for vertices in dummies:
-        for i in range(1, len(vertices)):
-            for e in edges_require_dummies:
-                if e.head in vertices:
-                    graph.add_edge(vertices[i], vertices[i - 1], 1, e.reversed)
-                    break
-
-        # graph.get_vertices().extend(
-        # vertices)
-        # update the graph's vertices with dummy vertices
-        # helper.remove_duplicates(graph.get_vertices())
+    for vertices, reversed_flag in dummies:
+        for i in range(len(vertices) - 1):
+            graph.add_edge(vertices[i], vertices[i + 1], 1, reversed_flag)
 
 
 def init_ordering(graph: Graph) -> None:

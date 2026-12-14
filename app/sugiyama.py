@@ -1,7 +1,7 @@
 import copy
 from collections import defaultdict, deque
 
-from app import helper
+# from app import helper
 from app.data import load_graph_data
 from app.graph import Edge, Graph, Vertex
 
@@ -120,18 +120,20 @@ def longest_path_layer_assigment(graph: Graph) -> Graph:
     return graph
 
 
-def add_dummy_vertices(graph: Graph) -> None:
+def add_dummy_vertices(graph: Graph) -> dict[Edge, list[Vertex]]:
     """
       Add dummy vertices to achieve proper layering, ensuring that all edges have a span of 1.
 
     Args:
      graph (Graph) -- The graph to which dummy vertices are to be added.
     """
+    chains: dict[Edge, list[Vertex]] = {}
     dummies: list[tuple[list[Vertex], bool]] = []
 
     for edge in graph.edges:
         layer_diff = edge.tail.layer - edge.head.layer
 
+        original_edge = copy.copy(edge)
         if layer_diff > 1:
             end_vertex = edge.tail
             edge.tail = graph.add_dummy_vertex(edge.head.layer + 1)
@@ -144,11 +146,16 @@ def add_dummy_vertices(graph: Graph) -> None:
 
             dummies_on_edge.append(end_vertex)
             dummies.append((dummies_on_edge, edge.reversed))
+            chains[original_edge] = dummies_on_edge[:-1]
 
     # Add edges between dummy vertices to maintain connectivity
-    for vertices, reversed_flag in dummies:
+
+    for original_edge, vertices in chains.items():
         for i in range(len(vertices) - 1):
-            graph.add_edge(vertices[i], vertices[i + 1], 1, reversed_flag)
+            graph.add_edge(vertices[i], vertices[i + 1], 1, original_edge.reversed)
+        graph.add_edge(vertices[-1], original_edge.tail, 1, original_edge.reversed)
+
+    return chains
 
 
 def init_ordering(graph: Graph) -> None:

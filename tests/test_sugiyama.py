@@ -1,8 +1,9 @@
+import copy
 from typing import Any
 
 import pytest
 
-from app.graph import Graph, Vertex
+from app.graph import Edge, Graph, Vertex
 from app.helper import is_acyclic
 from app.sugiyama import (
     add_dummy_vertices,
@@ -226,22 +227,24 @@ def test_dummies_on_different_long_edges_inherit_correct_reversed_value() -> Non
         if edge.head.vertex_id == "A" and edge.tail.vertex_id == "C"
     )
     ac_edge.reversed = True
+
+    ac_edge = copy.copy(ac_edge)
+
     dc_edge = next(
-        edge
+        copy.copy(edge)
         for edge in graph.edges
         if edge.head.vertex_id == "D" and edge.tail.vertex_id == "C"
     )
-    add_dummy_vertices(graph)
+    chains = {e: set(dummies) for e, dummies in add_dummy_vertices(graph).items()}
 
-    ac_dummy = ac_edge.tail
-    dc_dummy = dc_edge.tail
+    def is_on_chain(edge: Edge, dummies: set[Vertex]) -> bool:
+        return edge.head in dummies or edge.tail in dummies
 
-    ac_chain = [e for e in graph.edges if e.head == ac_dummy or e.tail == ac_dummy]
-    dc_chain = [e for e in graph.edges if e.head == dc_dummy or e.tail == dc_dummy]
+    ac_chain = [e for e in graph.edges if is_on_chain(e, chains[ac_edge])]
+    dc_chain = [e for e in graph.edges if is_on_chain(e, chains[dc_edge])]
 
-    print(f"====== AC Chain\n {ac_chain}")
-    print(f"====== DC Chain\n {dc_chain}")
-
+    assert len(ac_chain) > 0
+    assert len(dc_chain) > 0
     assert all(e.reversed for e in ac_chain)
     assert all(not e.reversed for e in dc_chain)
 

@@ -263,6 +263,78 @@ def _count_crossings(
     return cross_count
 
 
+def parents(edges: list[Edge]) -> dict[Vertex, list[Vertex]]:
+    neigbours: dict[Vertex, list[Vertex]] = {}
+    for edge in edges:
+        neigbours.setdefault(edge.tail, []).append(edge.head)
+
+    return neigbours
+
+
+def children(edges: list[Edge]) -> dict[Vertex, list[Vertex]]:
+    neigbours: dict[Vertex, list[Vertex]] = {}
+    for edge in edges:
+        neigbours.setdefault(edge.head, []).append(edge.tail)
+
+    return neigbours
+
+
+def _barycenter_layer(
+    fixed_layer_order: list[Vertex],
+    layer_to_reorder: list[Vertex],
+    neighbours: dict[Vertex, list[Vertex]],
+) -> list[Vertex]:
+    """Reorder a layer of vertices based on the positions of their neighbours.
+
+    Vertices with neighbours are sorted by their average neighbour index
+    (barycenter) in the fixed layer. Vertices without neighbours retain their
+    original positions, while movable vertices fill the remaining positions.
+    Sorting is stable, so ties preserve the original relative order.
+
+    Returns:
+        A reordered copy of the layer, preserving all original vertices.
+    """
+    positions = {v: i for i, v in enumerate(fixed_layer_order)}
+
+    anchored_vertices: list[tuple[Vertex, int]] = []  # (v, index)
+    movable_vertices: list[tuple[Vertex, float]] = []  # (v, barycenter)
+    for i, vertex in enumerate(layer_to_reorder):
+        nbrs = neighbours.get(vertex, [])
+        if not nbrs:
+            anchored_vertices.append((vertex, i))
+        else:
+            barycenter = sum(positions[n] for n in nbrs) / len(nbrs)
+            movable_vertices.append((vertex, barycenter))
+
+    movable_vertices = sorted(movable_vertices, key=lambda x: x[1])
+    result: list[Vertex] = []
+    i = 0
+    j = 0
+    k = 0
+    while i < len(anchored_vertices) and j < len(movable_vertices):
+        anchored_vertex, index = anchored_vertices[i]
+        if k == index:
+            result.append(anchored_vertex)
+            i += 1
+        else:
+            movable_vertex, _ = movable_vertices[j]
+            result.append(movable_vertex)
+            j += 1
+        k += 1
+
+    while i < len(anchored_vertices):
+        anchored_vertex, _ = anchored_vertices[i]
+        result.append(anchored_vertex)
+        i += 1
+
+    while j < len(movable_vertices):
+        movable_vertex, _ = movable_vertices[j]
+        result.append(movable_vertex)
+        j += 1
+
+    return result
+
+
 def sifting(graph: Graph) -> None:
     """
     Performs the second phase of TALA's(Terrastruct's AutoLayout Approach) method for minimising edge crossings.

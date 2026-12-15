@@ -6,12 +6,16 @@ import pytest
 from app.graph import Edge, Graph, Vertex
 from app.helper import is_acyclic
 from app.sugiyama import (
+    _barycenter_layer,
     _count_crossings,
     add_dummy_vertices,
+    children,
     dfs_cycle_removal,
-    longest_path_layer_assigment,
     group_edges_by_layers,
+    longest_path_layer_assigment,
+    parents,
 )
+from tests.seed import make_vertex
 
 # ====================
 # dfs cycle removal tests
@@ -300,7 +304,7 @@ def test_dummy_ids_are_the_same_on_every_run(graph: Graph) -> None:
 
 
 # =================
-# test cross count
+# test vertex ordering
 # =================
 
 
@@ -330,16 +334,102 @@ def test_crossing_count_responds_to_the_order_of_vertices() -> None:
     assert cross_count == 0
 
 
-# def test_graph_without_edge_crossing_output_the_correct_count() -> None:
-#     validated_data = {
-#         "A": {"next": [{"id": "C"}]},
-#         "B": {"next": [{"id": "C"}, {"id": "D"}]},
-#     }
-#     graph = Graph(validated_data)
-#     longest_path_layer_assigment(graph)
+def test_barycenter_reorders_vertices() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
 
-#     order: dict[int, list[Vertex]] = {}
-#     for v in graph.vertices:
-#         order.setdefault(v.layer, []).append(v)
-#     cross_count = _count_crossings(group_edges_by_layers(graph), order)
-#     assert cross_count == 0
+    ordering = {1: [a, b, c], 2: [d, e, f]}
+
+    edges = [Edge(a, d), Edge(a, e), Edge(a, f), Edge(b, d), Edge(c, d)]
+
+    fixed_layer = ordering[1]
+    layer_to_reorder = ordering[2]
+    reordered_list = _barycenter_layer(
+        fixed_layer,
+        layer_to_reorder,
+        parents(edges),
+    )  # fixed layer is the parent
+
+    assert [v.vertex_id for v in reordered_list] == ["E", "F", "D"]
+    fixed_layer = ordering[2]
+    layer_to_reorder = ordering[1]
+
+    reordered_list = _barycenter_layer(
+        fixed_layer,
+        layer_to_reorder,
+        children(edges),
+    )  # fixed layer is the children
+
+    assert [v.vertex_id for v in reordered_list] == ["B", "C", "A"]
+
+
+def test_barycenter_with_anchor_vertices() -> None:
+
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=1)
+
+    x = make_vertex("X", layer=2)
+    y = make_vertex("Y", layer=2)
+    z = make_vertex("Z", layer=2)
+    w = make_vertex("W", layer=2)
+
+    edges = [Edge(b, z), Edge(c, w), Edge(d, x)]
+
+    fixed_layer = [a, b, c, d]
+    to_reorder = [x, y, z, w]
+
+    reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
+
+    assert [v.vertex_id for v in reordered_list] == ["Z", "Y", "W", "X"]
+
+
+def test_barycenter_with_tie_vertices() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    fixed_layer = [a, b, c]
+    to_reorder = [d, f, e]
+
+    edges = [Edge(a, f), Edge(a, e), Edge(b, f), Edge(b, e), Edge(c, d)]
+
+    reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
+
+    assert [v.vertex_id for v in reordered_list] == ["F", "E", "D"]
+
+
+def test_barycenter_with_no_mutation() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    fixed_layer = [a, b, c]
+    to_reorder = [d, f, e]
+
+    edges = [
+        Edge(a, f),
+        Edge(a, e),
+        Edge(a, d),
+        Edge(b, f),
+        Edge(b, e),
+        Edge(b, d),
+        Edge(c, d),
+        Edge(c, e),
+        Edge(c, f),
+    ]
+
+    reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
+
+    assert [v.vertex_id for v in reordered_list] == ["D", "F", "E"]

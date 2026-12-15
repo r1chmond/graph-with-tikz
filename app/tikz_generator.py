@@ -1,4 +1,5 @@
 from collections import OrderedDict
+
 from app.graph import Graph
 
 
@@ -20,7 +21,7 @@ class TikzCodeGenerator:
             OrderedDict[str, str]: Ordered dictionary containing vertex IDs as keys and TikZ node representations as values.
         """
         vertices_representation = OrderedDict()
-        for vertex in self.graph.get_vertices():
+        for vertex in self.graph.vertices:
             vertex_id = vertex.vertex_id
             label = vertex.label
             node_type = vertex.vertex_type
@@ -51,11 +52,11 @@ class TikzCodeGenerator:
             + "\n"
         )
         # Generate code for nodes first
-        code += f"% Create nodes \n"
-        for _, representation in all_nodes.items():
+        code += "% Create nodes \n"
+        for representation in all_nodes.values():
             code += f"{representation}; \n"
 
-        code += f"% Connect nodes \n"
+        code += "% Connect nodes \n"
 
         # Generate code for connecting nodes
         for edge in self.graph.edges:

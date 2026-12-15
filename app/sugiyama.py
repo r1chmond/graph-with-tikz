@@ -1,9 +1,10 @@
 import copy
 from collections import defaultdict, deque
+from itertools import combinations
 
-from app import helper
+# from app import helper
 from app.data import load_graph_data
-from app.graph import Graph, Vertex
+from app.graph import Edge, Graph, Vertex
 
 
 def draw_graph(current_filepath: str) -> Graph:
@@ -23,33 +24,33 @@ def draw_graph(current_filepath: str) -> Graph:
 
 
 def dfs_visit(
-    graph: Graph, vertex: Vertex, visited: set[Vertex], stacked: set[Vertex]
+    graph: Graph, src: Vertex, visited: set[Vertex], stacked: set[Vertex]
 ) -> None:
     """
     Performs a depth-first search (DFS) visit on the given vertex in the graph.
 
     Args:
-     graph (Graph) -- The graph to perform DFS on.
-     vertex (Vertex) -- The vertex to start the DFS visit from.
-     visited (set[Vertex]) -- A set of vertices already visited during the DFS.
-     stacked (set[Vertex]) -- A set of vertices currently in the DFS call stack.
+     graph  -- The graph to perform DFS on.
+     src  -- The vertex to start the DFS visit from.
+     visited -- A set of vertices already visited during the DFS.
+     stacked -- A set of vertices currently in the DFS call stack.
 
     Note:
      This function modifies the visited and stacked sets in place.
      It modifies the graph by setting the `reversed` attribute of certain edges.
     """
-    if vertex not in visited:
-        visited.add(vertex)
-        stacked.add(vertex)
+    if src not in visited:
+        visited.add(src)
+        stacked.add(src)
 
-        for edge in graph.all_outgoing_edges(vertex):
+        for edge in graph.all_outgoing_edges(src):
             if edge.tail in stacked:
                 edge.reversed = True
                 edge.head, edge.tail = edge.tail, edge.head
             else:
                 dfs_visit(graph, edge.tail, visited, stacked)
 
-        stacked.remove(vertex)
+        stacked.remove(src)
 
 
 def dfs_cycle_removal(graph: Graph) -> None:
@@ -57,12 +58,12 @@ def dfs_cycle_removal(graph: Graph) -> None:
     Uses dfs visits to remove cycles in the given graph.
 
     Args:
-     graph (Graph) -- The graph to perform cycle removal on.
+     graph -- The graph to perform cycle removal on.
     """
     visited: set[Vertex] = set()
     stacked: set[Vertex] = set()
 
-    for v in graph.get_vertices():
+    for v in graph.vertices:
         dfs_visit(graph, v, visited, stacked)
 
 
@@ -72,26 +73,23 @@ def topological_ordering(graph: Graph) -> list[Vertex]:
     using Kahn's algorithm.
 
     Args:
-     graph (Graph) -- The directed acyclic graph to perform topological ordering on.
+     graph -- The directed acyclic graph to perform topological ordering on.
 
     Returns:
-     List[Vertex] -- A list of vertices in topological order.
+     -- A list of vertices in topological order.
 
-    Note:
-     The time complexity of Kahn's algorithm is O(|V| + |E|), where |V| is the number of vertices
-      and |E| is the number of edges in the graph.
     """
-    sorted_vertices = []
+    sorted_vertices: list[Vertex] = []
     source_vertices = (
-        graph.get_source_vertices()
+        copy.copy(graph.get_source_vertices())
         if graph.get_source_vertices()
-        else copy.copy(graph.get_vertices())
+        else copy.copy(graph.vertices)
     )
-    marked = set()
+    marked: set[Edge] = set()
     while source_vertices:
-        vertex = source_vertices.pop()
-        sorted_vertices.append(vertex)
-        for edge in graph.all_outgoing_edges(vertex):
+        src = source_vertices.pop()
+        sorted_vertices.append(src)
+        for edge in graph.all_outgoing_edges(src):
             if edge not in marked:
                 marked.add(edge)
                 tail = edge.tail
@@ -107,7 +105,7 @@ def longest_path_layer_assigment(graph: Graph) -> Graph:
     Assigns layers to vertices in a graph based on the longest path algorithm.
 
     Args:
-     graph (Graph) -- The graph for which layers are to be assigned.
+     graph -- The graph for which layers are to be assigned.
 
     Returns:
      Graph -- The graph with layers assigned to vertices.
@@ -123,60 +121,42 @@ def longest_path_layer_assigment(graph: Graph) -> Graph:
     return graph
 
 
-def add_dummy_vertices(graph: Graph) -> None:
+def add_dummy_vertices(graph: Graph) -> dict[Edge, list[Vertex]]:
     """
       Add dummy vertices to achieve proper layering, ensuring that all edges have a span of 1.
 
     Args:
      graph (Graph) -- The graph to which dummy vertices are to be added.
     """
-    dummies = []
-    edges_require_dummies = []
+    chains: dict[Edge, list[Vertex]] = {}
+    dummies: list[tuple[list[Vertex], bool]] = []
 
-    # Iterate through all edges in the graph
     for edge in graph.edges:
         layer_diff = edge.tail.layer - edge.head.layer
 
+        original_edge = copy.copy(edge)
         if layer_diff > 1:
-            start_vertex = edge.head
-            edges_require_dummies.append(copy.copy(edge))
-            # Add a dummy vertex between the head and tail vertices
-            edge.head = graph.add_dummy_vertex(
-                f"*1{edge.head.vertex_id}{edge.tail.vertex_id}",
-                "dummy",
-                edge.tail.layer - 1,
-            )
-            edge.head.is_dummy = True
-            end_vertex = edge.head
-            dummies_on_edge = [end_vertex]
+            end_vertex = edge.tail
+            edge.tail = graph.add_dummy_vertex(edge.head.layer + 1)
+            start_vertex = edge.tail
+            dummies_on_edge = [start_vertex]
 
-            # Add additional dummy vertices to bridge the gap in layers
-            dummy_layer = edge.tail.layer - 2
-            for vertex_id in range(2, layer_diff):
-                new_vertex = graph.add_dummy_vertex(
-                    f"*{vertex_id}{edge.head.vertex_id}{edge.tail.vertex_id}",
-                    "dummy",
-                    dummy_layer,
-                )
-                new_vertex.is_dummy = True
+            for layer in range(edge.tail.layer + 1, end_vertex.layer):
+                new_vertex = graph.add_dummy_vertex(layer)
                 dummies_on_edge.append(new_vertex)
-                dummy_layer -= 1
 
-            dummies_on_edge.append(start_vertex)
-            dummies.append(dummies_on_edge)
+            dummies_on_edge.append(end_vertex)
+            dummies.append((dummies_on_edge, edge.reversed))
+            chains[original_edge] = dummies_on_edge[:-1]
 
     # Add edges between dummy vertices to maintain connectivity
-    for vertices in dummies:
-        for i in range(1, len(vertices)):
-            for e in edges_require_dummies:
-                if e.head in vertices:
-                    graph.add_edge(vertices[i], vertices[i - 1], 1, e.reversed)
-                    break
 
-        graph.get_vertices().extend(
-            vertices
-        )  # update the graph's vertices with dummy vertices
-        helper.remove_duplicates(graph.get_vertices())
+    for original_edge, vertices in chains.items():
+        for i in range(len(vertices) - 1):
+            graph.add_edge(vertices[i], vertices[i + 1], 1, original_edge.reversed)
+        graph.add_edge(vertices[-1], original_edge.tail, 1, original_edge.reversed)
+
+    return chains
 
 
 def init_ordering(graph: Graph) -> None:
@@ -201,7 +181,7 @@ def init_ordering(graph: Graph) -> None:
             return
         visited.add(current_vertex)
         ordered_vertices[current_vertex.layer].append(current_vertex)
-        helper.remove_duplicates(ordered_vertices[current_vertex.layer])
+        # helper.remove_duplicates(ordered_vertices[current_vertex.layer])
         for edge in graph.all_outgoing_edges(current_vertex):
             dfs(edge.tail)
 
@@ -254,6 +234,107 @@ def layer_cross_minimisation(graph: Graph) -> None:
         i += 1
 
 
+def group_edges_by_layers(graph: Graph) -> dict[int, list[tuple[Vertex, Vertex]]]:
+    edges_between: dict[int, list[tuple[Vertex, Vertex]]] = {}
+    for e in graph.edges:
+        if e.tail.layer != e.head.layer + 1:
+            raise ValueError(
+                f"The difference between tail layer and head layer must be 1. {(e.tail.layer, e.head.layer)}"
+            )
+        edges_between.setdefault(e.head.layer, []).append((e.head, e.tail))
+    return edges_between
+
+
+def _count_crossings(
+    edges_between: dict[int, list[tuple[Vertex, Vertex]]],
+    order: dict[int, list[Vertex]],
+) -> int:
+    cross_count = 0
+    for i, vertices in order.items():
+        upper_positions = {v: k for k, v in enumerate(vertices)}
+        lower_positions = {v: k for k, v in enumerate(order.get(i + 1, []))}
+        edges = edges_between.get(i, [])
+        for (u1, v1), (u2, v2) in combinations(edges, 2):
+            if (upper_positions[u1] - upper_positions[u2]) * (
+                lower_positions[v1] - lower_positions[v2]
+            ) < 0:
+                cross_count += 1
+
+    return cross_count
+
+
+def parents(edges: list[Edge]) -> dict[Vertex, list[Vertex]]:
+    neigbours: dict[Vertex, list[Vertex]] = {}
+    for edge in edges:
+        neigbours.setdefault(edge.tail, []).append(edge.head)
+
+    return neigbours
+
+
+def children(edges: list[Edge]) -> dict[Vertex, list[Vertex]]:
+    neigbours: dict[Vertex, list[Vertex]] = {}
+    for edge in edges:
+        neigbours.setdefault(edge.head, []).append(edge.tail)
+
+    return neigbours
+
+
+def _barycenter_layer(
+    fixed_layer_order: list[Vertex],
+    layer_to_reorder: list[Vertex],
+    neighbours: dict[Vertex, list[Vertex]],
+) -> list[Vertex]:
+    """Reorder a layer of vertices based on the positions of their neighbours.
+
+    Vertices with neighbours are sorted by their average neighbour index
+    (barycenter) in the fixed layer. Vertices without neighbours retain their
+    original positions, while movable vertices fill the remaining positions.
+    Sorting is stable, so ties preserve the original relative order.
+
+    Returns:
+        A reordered copy of the layer, preserving all original vertices.
+    """
+    positions = {v: i for i, v in enumerate(fixed_layer_order)}
+
+    anchored_vertices: list[tuple[Vertex, int]] = []  # (v, index)
+    movable_vertices: list[tuple[Vertex, float]] = []  # (v, barycenter)
+    for i, vertex in enumerate(layer_to_reorder):
+        nbrs = neighbours.get(vertex, [])
+        if not nbrs:
+            anchored_vertices.append((vertex, i))
+        else:
+            barycenter = sum(positions[n] for n in nbrs) / len(nbrs)
+            movable_vertices.append((vertex, barycenter))
+
+    movable_vertices = sorted(movable_vertices, key=lambda x: x[1])
+    result: list[Vertex] = []
+    i = 0
+    j = 0
+    k = 0
+    while i < len(anchored_vertices) and j < len(movable_vertices):
+        anchored_vertex, index = anchored_vertices[i]
+        if k == index:
+            result.append(anchored_vertex)
+            i += 1
+        else:
+            movable_vertex, _ = movable_vertices[j]
+            result.append(movable_vertex)
+            j += 1
+        k += 1
+
+    while i < len(anchored_vertices):
+        anchored_vertex, _ = anchored_vertices[i]
+        result.append(anchored_vertex)
+        i += 1
+
+    while j < len(movable_vertices):
+        movable_vertex, _ = movable_vertices[j]
+        result.append(movable_vertex)
+        j += 1
+
+    return result
+
+
 def sifting(graph: Graph) -> None:
     """
     Performs the second phase of TALA's(Terrastruct's AutoLayout Approach) method for minimising edge crossings.
@@ -272,7 +353,7 @@ def sifting(graph: Graph) -> None:
     max_iterations = 10
     vertices_degree = []
     # get the degree of each vertex
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         incoming = len(graph.all_incoming_edges(vertex))
         outgoing = len(graph.all_outgoing_edges(vertex))
         degree = incoming + outgoing
@@ -528,21 +609,21 @@ def median_position(vertices_position: list[int]) -> int:
 
 def right_to_left(graph: Graph) -> None:
     """90 degrees counterclockwise rotation of the graph(graph has the bottom to top orientation)"""
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         x, y = vertex.position
         vertex.position = -y, x
 
 
 def left_to_right(graph: Graph) -> None:
     """90 degrees clockwise rotation of the graph(graph has the bottom to top orientation)"""
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         x, y = vertex.position
         vertex.position = y, -x
 
 
 def top_to_bottom(graph: Graph) -> None:
     """Reflection in the x_axis of the graph(graph has the bottom to top orientation)"""
-    for vertex in graph.get_vertices():
+    for vertex in graph.vertices:
         _, y = vertex.position
         vertex.position = _, -y
 

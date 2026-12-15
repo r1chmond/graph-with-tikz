@@ -1,23 +1,35 @@
-from app import tikz_generator_app
-from app.tikz_generator import TikzCodeGenerator
-from app.graph import Graph, Edge, Vertex
-from app import sugiyama
-from app import graph
 import os
 import tkinter as tk
+from pathlib import Path
 
-# data = ()
+from app import sugiyama, tikz_generator_app
+from app.data import load_graph_data
+from app.graph import Edge, Graph, Vertex
+from app.tikz_generator import TikzCodeGenerator
 
-# g = Graph(data)
-# print(f"-=-=-=-=--=-=-=-=--=-=-=--topological sort-=-=-=--=-=-=-=--=-=-=-=-=--=-=")
-# topo_v = sugiyama.topological_ordering(g)
-# print(topo_v)
+# target = Path().cwd() / "json_examples" / "need_dummy.json"
+
+
+# validated_data = {
+#     "A": {"next": [{"id": "B"}, {"id": "C"}]},
+#     "B": {"next": [{"id": "C"}]},
+#     "D": {"next": [{"id": "E"}, {"id": "C"}]},
+#     "E": {"next": [{"id": "C"}]},
+# "C": {"next": [{"id": "D"}]},
+# "D": {"next": [{"id": "E"}]},
+# "E": {"next": [{"id": "F"}]},
+# }
+
+# g = Graph(validated_data)
+
+# sugiyama.longest_path_layer_assigment(g)
+# sugiyama.add_dummy_vertices(g)
 
 
 # """Start GUI"""
-root = tk.Tk()
-app = tikz_generator_app.TikzCodeGeneratorApp(root)
+# root = tk.Tk()
+# app = tikz_generator_app.TikzCodeGeneratorApp(root)
 
-root.minsize(500, 600)
-root.maxsize(800, 620)
-root.mainloop()
+# root.minsize(500, 600)
+# root.maxsize(800, 620)
+# root.mainloop()

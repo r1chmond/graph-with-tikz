@@ -2,12 +2,12 @@ from typing import Any
 
 import pytest
 
-from app.exceptions import InvalidValueError, InvalidKeywordError
+from app.exceptions import InvalidKeywordError, InvalidValueError
 from app.graph_validator import (
     _is_vertex_entry,
+    _normalise_graph,
     _normalise_next,
     _normalise_value,
-    _normalise_graph,
     _validate_next_entry,
     _validate_vertex,
     validate_graph_data,
@@ -155,12 +155,18 @@ def test_vertex_next_is_normalised() -> None:
 # ====================
 def test_next_is_validated() -> None:
     input_next = [{"id": "1", "edge": "move"}]
-    assert _validate_next_entry("id", input_next) is None
+    assert _validate_next_entry("id", input_next) is None  # type: ignore
 
 
 def test_invalid_next_is_validated() -> None:
     input_next = [{"to": "1", "edge": "move"}]
     with pytest.raises(InvalidKeywordError, match="Invalid next keyword"):
+        _validate_next_entry("id", input_next)
+
+
+def test_next_where_id_starts_with_dummy_is_rejected() -> None:
+    input_next = [{"id": "dummy1", "edge": "move"}]
+    with pytest.raises(InvalidValueError, match="Invalid id name"):
         _validate_next_entry("id", input_next)
 
 
@@ -178,11 +184,11 @@ def test_vertex_is_validated() -> None:
         "shapeFill": "blue",
         "next": [{"id": "2", "edge": "move"}],
     }
-    assert _validate_vertex("1", input_vertex) is None
+    assert _validate_vertex("1", input_vertex) is None  # type: ignore
 
 
 def test_empty_vertex_is_validated() -> None:
-    assert _validate_vertex("1", {}) is None
+    assert _validate_vertex("1", {}) is None  # type: ignore
 
 
 def test_invalid_vertex_keyword_is_validated() -> None:
@@ -202,6 +208,12 @@ def test_invalid_vertex_value_is_validated() -> None:
     }
     with pytest.raises(InvalidValueError, match="Invalid config value"):
         _validate_vertex("1", input_vertex)
+
+
+def test_user_id_with_the_reserved_prefix_is_rejected() -> None:
+    input_next = {"dummy1": {"type": "process"}}
+    with pytest.raises(InvalidValueError, match="Invalid id name"):
+        _validate_vertex("dummy1", input_next["dummy1"])
 
 
 # ====================

@@ -1,5 +1,6 @@
 import copy
 from collections import defaultdict, deque
+from itertools import combinations
 
 # from app import helper
 from app.data import load_graph_data
@@ -231,6 +232,35 @@ def layer_cross_minimisation(graph: Graph) -> None:
                 v for v, _ in sorted(vertices_adj_delta, key=lambda x: x[1])
             ]
         i += 1
+
+
+def group_edges_by_layers(graph: Graph) -> dict[int, list[tuple[Vertex, Vertex]]]:
+    edges_between: dict[int, list[tuple[Vertex, Vertex]]] = {}
+    for e in graph.edges:
+        if e.tail.layer != e.head.layer + 1:
+            raise ValueError(
+                f"The difference between tail layer and head layer must be 1. {(e.tail.layer, e.head.layer)}"
+            )
+        edges_between.setdefault(e.head.layer, []).append((e.head, e.tail))
+    return edges_between
+
+
+def _count_crossings(
+    edges_between: dict[int, list[tuple[Vertex, Vertex]]],
+    order: dict[int, list[Vertex]],
+) -> int:
+    cross_count = 0
+    for i, vertices in order.items():
+        upper_positions = {v: k for k, v in enumerate(vertices)}
+        lower_positions = {v: k for k, v in enumerate(order.get(i + 1, []))}
+        edges = edges_between.get(i, [])
+        for (u1, v1), (u2, v2) in combinations(edges, 2):
+            if (upper_positions[u1] - upper_positions[u2]) * (
+                lower_positions[v1] - lower_positions[v2]
+            ) < 0:
+                cross_count += 1
+
+    return cross_count
 
 
 def sifting(graph: Graph) -> None:

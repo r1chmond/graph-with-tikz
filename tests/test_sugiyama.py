@@ -6,9 +6,11 @@ import pytest
 from app.graph import Edge, Graph, Vertex
 from app.helper import is_acyclic
 from app.sugiyama import (
+    _count_crossings,
     add_dummy_vertices,
     dfs_cycle_removal,
     longest_path_layer_assigment,
+    group_edges_by_layers,
 )
 
 # ====================
@@ -295,3 +297,49 @@ def test_dummy_ids_are_the_same_on_every_run(graph: Graph) -> None:
     assert len({v.vertex_id for v in first_graph.dummies}) == 3
     assert len({v.vertex_id for v in second_graph.dummies}) == 3
     assert first_graph.dummy_count == second_graph.dummy_count == 3
+
+
+# =================
+# test cross count
+# =================
+
+
+def test_crossing_count_responds_to_the_order_of_vertices() -> None:
+    validated_data = {
+        "A": {"next": [{"id": "C"}]},
+        "B": {"next": [{"id": "C"}, {"id": "D"}]},
+    }
+    graph = Graph(validated_data)
+    longest_path_layer_assigment(graph)
+
+    order: dict[int, list[Vertex]] = {}
+    for v in graph.vertices:
+        order.setdefault(v.layer, []).append(v)
+    edges_between = group_edges_by_layers(graph)
+    cross_count = _count_crossings(edges_between, order)
+    assert cross_count == 0
+    order[1] = [order[1][1], order[1][0]]  # swap A, B pos to B, A
+    cross_count = _count_crossings(edges_between, order)
+    assert cross_count == 1
+    order[1] = [order[1][1], order[1][0]]  # restor A, B pos
+    order[2] = [order[2][1], order[2][0]]  # swap C, D pos to D, C
+    cross_count = _count_crossings(edges_between, order)
+    assert cross_count == 1
+    order[1] = [order[1][1], order[1][0]]  # swap A, B pos to B, A
+    cross_count = _count_crossings(edges_between, order)
+    assert cross_count == 0
+
+
+# def test_graph_without_edge_crossing_output_the_correct_count() -> None:
+#     validated_data = {
+#         "A": {"next": [{"id": "C"}]},
+#         "B": {"next": [{"id": "C"}, {"id": "D"}]},
+#     }
+#     graph = Graph(validated_data)
+#     longest_path_layer_assigment(graph)
+
+#     order: dict[int, list[Vertex]] = {}
+#     for v in graph.vertices:
+#         order.setdefault(v.layer, []).append(v)
+#     cross_count = _count_crossings(group_edges_by_layers(graph), order)
+#     assert cross_count == 0

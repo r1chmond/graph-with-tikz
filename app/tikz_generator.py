@@ -21,7 +21,7 @@ class TikzCodeGenerator:
             OrderedDict[str, str]: Ordered dictionary containing vertex IDs as keys and TikZ node representations as values.
         """
         vertices_representation = OrderedDict()
-        for vertex in self.graph.get_vertices():
+        for vertex in self.graph.vertices:
             vertex_id = vertex.vertex_id
             label = vertex.label
             node_type = vertex.vertex_type

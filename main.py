@@ -10,18 +10,17 @@ from app.tikz_generator import TikzCodeGenerator
 # target = Path().cwd() / "json_examples" / "need_dummy.json"
 
 
-validated_data = {
-    "A": {"next": [{"id": "B"}, {"id": "C"}]},
-    "B": {"next": [{"id": "C"}]},
-    "D": {"next": [{"id": "E"}, {"id": "C"}]},
-    "E": {"next": [{"id": "C"}]},
-    # "C": {"next": [{"id": "D"}]},
-    # "D": {"next": [{"id": "E"}]},
-    # "E": {"next": [{"id": "F"}]},
-}
+# validated_data = {
+#     "A": {"next": [{"id": "B"}, {"id": "C"}]},
+#     "B": {"next": [{"id": "C"}]},
+#     "D": {"next": [{"id": "E"}, {"id": "C"}]},
+#     "E": {"next": [{"id": "C"}]},
+# "C": {"next": [{"id": "D"}]},
+# "D": {"next": [{"id": "E"}]},
+# "E": {"next": [{"id": "F"}]},
+# }
 
-g = Graph(validated_data)
-sugiyama.add_dummy_vertices(sugiyama.longest_path_layer_assigment(g))
+# g = Graph(validated_data)
 
 # sugiyama.longest_path_layer_assigment(g)
 # sugiyama.add_dummy_vertices(g)

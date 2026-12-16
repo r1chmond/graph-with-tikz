@@ -1,6 +1,7 @@
 import copy
 from collections import defaultdict, deque
-from itertools import combinations
+from itertools import combinations, pairwise
+from typing import Literal
 
 # from app import helper
 from app.data import load_graph_data
@@ -234,12 +235,12 @@ def layer_cross_minimisation(graph: Graph) -> None:
         i += 1
 
 
-def group_edges_by_layers(graph: Graph) -> dict[int, list[tuple[Vertex, Vertex]]]:
+def group_edges_by_layers(edges: list[Edge]) -> dict[int, list[tuple[Vertex, Vertex]]]:
     edges_between: dict[int, list[tuple[Vertex, Vertex]]] = {}
-    for e in graph.edges:
+    for e in edges:
         if e.tail.layer != e.head.layer + 1:
             raise ValueError(
-                f"The difference between tail layer and head layer must be 1. {(e.tail.layer, e.head.layer)}"
+                f"The difference between tail layer and head layer must be 1. ({e.head}_L{e.head.layer},{e.tail}_L{e.tail.layer})"
             )
         edges_between.setdefault(e.head.layer, []).append((e.head, e.tail))
     return edges_between
@@ -333,6 +334,32 @@ def _barycenter_layer(
         j += 1
 
     return result
+
+
+def _sweep(
+    order: dict[int, list[Vertex]],
+    neighbours_map: dict[Vertex, list[Vertex]],
+    direction: Literal["down", "up"],
+) -> dict[int, list[Vertex]]:
+
+    if not order:
+        raise ValueError("Order cannot be empty")
+    if direction not in ("down", "up"):
+        raise ValueError(f"Unknown direction: {direction!r}")
+
+    reverse = direction == "up"
+
+    sorted_items = sorted(order.items(), key=lambda kv: kv[0], reverse=reverse)
+    new_order: dict[int, list[Vertex]] = {}
+    first_layer, first_vertices = sorted_items[0]
+    new_order[first_layer] = list(first_vertices)
+
+    for (prev_layer, _), (layer, vertices_to_reorder) in pairwise(sorted_items):
+        new_order[layer] = _barycenter_layer(
+            new_order[prev_layer], vertices_to_reorder, neighbours_map
+        )
+
+    return new_order
 
 
 def sifting(graph: Graph) -> None:

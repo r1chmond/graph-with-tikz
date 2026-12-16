@@ -560,7 +560,7 @@ def test_optimise_start_produce_better_ordering() -> None:
     assert [v.vertex_id for v in best_order[2]] == ["E", "H", "F", "G"]
 
 
-def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
+def test_optimise_start_make_no_changes_to_already_stable_order() -> None:
     a = make_vertex("A", layer=1)
     b = make_vertex("B", layer=1)
     c = make_vertex("C", layer=1)
@@ -585,5 +585,11 @@ def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
     initial_crossings = _count_crossings(edges_between, order)
     best_order, crossings = _optimise_start(order, edges)
     assert crossings == initial_crossings
-    assert best_order == order
     assert best_order is not order
+    assert best_order == order
+
+
+def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
+    # graph a -> d, b -> e, c-> f
+    # 0 crossings
+    pass

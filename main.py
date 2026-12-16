@@ -6,6 +6,7 @@ from app import sugiyama, tikz_generator_app
 from app.data import load_graph_data
 from app.graph import Edge, Graph, Vertex
 from app.tikz_generator import TikzCodeGenerator
+from tests.seed import make_vertex
 
 # target = Path().cwd() / "json_examples" / "need_dummy.json"
 
@@ -33,3 +34,12 @@ from app.tikz_generator import TikzCodeGenerator
 # root.minsize(500, 600)
 # root.maxsize(800, 620)
 # root.mainloop()
+
+a = make_vertex("A", layer=1)
+b = make_vertex("B", layer=1)
+c = make_vertex("C", layer=2)
+d = make_vertex("D", layer=2)
+
+edges = [Edge(a, d), Edge(b, c)]
+order = {1: [a, b], 2: [c, d]}
+res = sugiyama._cross_difference(a, b, sugiyama.children(edges), order)

@@ -1,6 +1,6 @@
 import copy
 from collections import defaultdict, deque
-from itertools import combinations, pairwise
+from itertools import combinations, pairwise, product
 from typing import Literal
 
 # from app import helper
@@ -397,6 +397,37 @@ def _optimise_start(
             break
 
     return best
+
+
+def _cross_difference(
+    x: Vertex,
+    y: Vertex,
+    # relation_above: dict[Vertex, list[Vertex]],
+    relation_below: dict[Vertex, list[Vertex]],
+    order: dict[int, list[Vertex]],
+) -> int:
+    # down gap
+    positions = {v: k for k, v in enumerate(order[x.layer])}
+    lower_positions = {v: k for k, v in enumerate(order.get(x.layer + 1, []))}
+    x_down_edges = [(x, v) for v in relation_below[x]]
+    y_down_edges = [(y, v) for v in relation_below[y]]
+
+    before_count = 0
+    for (u1, v1), (u2, v2) in product(x_down_edges, y_down_edges, repeat=1):
+        if (positions[u1] - positions[u2]) * (
+            lower_positions[v1] - lower_positions[v2]
+        ) < 0:
+            before_count += 1
+
+    positions[x], positions[y] = positions[y], positions[x]
+    after_count = 0
+    for (u1, v1), (u2, v2) in product(x_down_edges, y_down_edges, repeat=1):
+        if (positions[u1] - positions[u2]) * (
+            lower_positions[v1] - lower_positions[v2]
+        ) < 0:
+            after_count += 1
+
+    return after_count - before_count
 
 
 def sifting(graph: Graph) -> None:

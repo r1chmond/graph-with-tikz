@@ -9,6 +9,7 @@ from app.helper import is_acyclic
 from app.sugiyama import (
     _barycenter_layer,
     _count_crossings,
+    _cross_difference,
     _optimise_start,
     _sweep,
     add_dummy_vertices,
@@ -613,3 +614,15 @@ def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
     assert crossings == _count_crossings(group_edges_by_layers(edges), order)
     assert order == best_order
     assert best_order is not order
+
+
+def test_cross_difference_returns_correct_value() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, d), Edge(b, c)]
+    order = {1: [a, b], 2: [c, d]}
+    res = _cross_difference(a, b, children(edges), order)
+    assert res == -1

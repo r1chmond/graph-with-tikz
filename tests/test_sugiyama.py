@@ -624,5 +624,5 @@ def test_cross_difference_returns_correct_value() -> None:
 
     edges = [Edge(a, d), Edge(b, c)]
     order = {1: [a, b], 2: [c, d]}
-    res = _cross_difference(a, b, children(edges), order)
+    res = _cross_difference(a, b, parents(edges), children(edges), order)
     assert res == -1

@@ -42,4 +42,6 @@ d = make_vertex("D", layer=2)
 
 edges = [Edge(a, d), Edge(b, c)]
 order = {1: [a, b], 2: [c, d]}
-res = sugiyama._cross_difference(a, b, sugiyama.children(edges), order)
+res = sugiyama._cross_difference(
+    a, b, sugiyama.parents(edges), sugiyama.children(edges), order
+)

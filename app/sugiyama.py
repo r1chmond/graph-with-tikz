@@ -402,30 +402,58 @@ def _optimise_start(
 def _cross_difference(
     x: Vertex,
     y: Vertex,
-    # relation_above: dict[Vertex, list[Vertex]],
+    relation_above: dict[Vertex, list[Vertex]],
     relation_below: dict[Vertex, list[Vertex]],
     order: dict[int, list[Vertex]],
 ) -> int:
-    # down gap
     positions = {v: k for k, v in enumerate(order[x.layer])}
     lower_positions = {v: k for k, v in enumerate(order.get(x.layer + 1, []))}
-    x_down_edges = [(x, v) for v in relation_below[x]]
-    y_down_edges = [(y, v) for v in relation_below[y]]
+    x_down_edges = [(x, v) for v in relation_below.get(x, [])]
+    y_down_edges = [(y, v) for v in relation_below.get(y, [])]
+
+    upper_positions = {v: k for k, v in enumerate(order.get(x.layer - 1, []))}
+    x_up_edges = [(x, v) for v in relation_above.get(x, [])]
+    y_up_edges = [(y, v) for v in relation_above.get(x, [])]
 
     before_count = 0
-    for (u1, v1), (u2, v2) in product(x_down_edges, y_down_edges, repeat=1):
-        if (positions[u1] - positions[u2]) * (
-            lower_positions[v1] - lower_positions[v2]
-        ) < 0:
-            before_count += 1
-
-    positions[x], positions[y] = positions[y], positions[x]
     after_count = 0
-    for (u1, v1), (u2, v2) in product(x_down_edges, y_down_edges, repeat=1):
-        if (positions[u1] - positions[u2]) * (
-            lower_positions[v1] - lower_positions[v2]
-        ) < 0:
-            after_count += 1
+    is_after_count = False
+    # down gap
+    for _ in range(2):  # before and after iterations
+        if is_after_count:
+            positions[x], positions[y] = positions[y], positions[x]
+
+        count = 0
+        for (u1, v1), (u2, v2) in product(x_down_edges, y_down_edges, repeat=1):
+            if (positions[u1] - positions[u2]) * (
+                lower_positions[v1] - lower_positions[v2]
+            ) < 0:
+                count += 1
+        if is_after_count:
+            after_count = count
+        else:
+            before_count = count
+        is_after_count = True
+
+    positions[x], positions[y] = positions[y], positions[x]  # revert to normal
+
+    # up gap
+    is_after_count = False
+    for _ in range(2):  # before and after iterations
+        if is_after_count:
+            positions[x], positions[y] = positions[y], positions[x]
+
+        count = 0
+        for (u1, v1), (u2, v2) in product(x_up_edges, y_up_edges, repeat=1):
+            if (positions[u1] - positions[u2]) * (
+                upper_positions[v1] - upper_positions[v2]
+            ) < 0:
+                count += 1
+        if is_after_count:
+            after_count += count
+        else:
+            before_count += count
+        is_after_count = True
 
     return after_count - before_count
 

@@ -8,6 +8,7 @@ from app.helper import is_acyclic
 from app.sugiyama import (
     _barycenter_layer,
     _count_crossings,
+    _optimise_start,
     _sweep,
     add_dummy_vertices,
     children,
@@ -530,3 +531,59 @@ def test_sweep_is_stable_when_all_barycenters_tie() -> None:
     new_order = _sweep(order, neighbours_map, "up")
     assert new_order == order
     assert new_order is not order
+
+
+def test_optimise_start_produce_better_ordering() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=1)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+    g = make_vertex("G", layer=2)
+    h = make_vertex("H", layer=2)
+
+    order = {1: [a, b, c, d], 2: [e, f, g, h]}
+    snapshot = {k: list(v) for k, v in order.items()}
+    edges = [
+        Edge(a, e),
+        Edge(a, h),
+        Edge(b, f),
+        Edge(c, g),
+        Edge(d, f),
+    ]
+    best_order, crossings = _optimise_start(order, edges)
+
+    assert crossings == 0
+    assert order == snapshot
+    assert [v.vertex_id for v in best_order[1]] == ["A", "B", "D", "C"]
+    assert [v.vertex_id for v in best_order[2]] == ["E", "H", "F", "G"]
+
+
+def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    edges = [
+        Edge(a, f),
+        Edge(a, e),
+        Edge(a, d),
+        Edge(b, f),
+        Edge(b, e),
+        Edge(b, d),
+        Edge(c, d),
+        Edge(c, e),
+        Edge(c, f),
+    ]
+
+    order = {1: [a, b, c], 2: [d, e, f]}
+    edges_between = group_edges_by_layers(edges)
+    initial_crossings = _count_crossings(edges_between, order)
+    best_order, crossings = _optimise_start(order, edges)
+    assert crossings == initial_crossings
+    assert best_order == order
+    assert best_order is not order

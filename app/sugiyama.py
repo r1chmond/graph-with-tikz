@@ -362,6 +362,36 @@ def _sweep(
     return new_order
 
 
+def _optimise_start(
+    order: dict[int, list[Vertex]], edges: list[Edge], max_iterations: int = 24
+) -> tuple[dict[int, list[Vertex]], int]:
+    edges_between = group_edges_by_layers(edges)
+    parents_map = parents(edges)
+    children_map = children(edges)
+
+    cur_order = {k: list(v) for k, v in order.items()}
+
+    best = (cur_order, _count_crossings(edges_between, order))
+
+    sweeps: tuple[
+        tuple[Literal["down", "up"], dict[Vertex, list[Vertex]]],
+        tuple[Literal["down", "up"], dict[Vertex, list[Vertex]]],
+    ] = (
+        ("down", parents_map),
+        ("up", children_map),
+    )
+
+    for _ in range(max_iterations):
+        for direction, relation_map in sweeps:
+            cur_order = _sweep(cur_order, relation_map, direction)
+            crossings = _count_crossings(edges_between, cur_order)
+
+            if crossings < best[1]:
+                best = (cur_order, crossings)
+
+    return best
+
+
 def sifting(graph: Graph) -> None:
     """
     Performs the second phase of TALA's(Terrastruct's AutoLayout Approach) method for minimising edge crossings.

@@ -363,31 +363,38 @@ def _sweep(
 
 
 def _optimise_start(
-    order: dict[int, list[Vertex]], edges: list[Edge], max_iterations: int = 24
+    order: dict[int, list[Vertex]], edges: list[Edge], max_iterations: int
 ) -> tuple[dict[int, list[Vertex]], int]:
+    if max_iterations < 1:
+        raise ValueError(
+            f"Maximum must be greater than or equal to 1. max_iterations = {max_iterations}"
+        )
     edges_between = group_edges_by_layers(edges)
     parents_map = parents(edges)
     children_map = children(edges)
 
-    cur_order = {k: list(v) for k, v in order.items()}
-
-    best = (cur_order, _count_crossings(edges_between, order))
-
-    sweeps: tuple[
-        tuple[Literal["down", "up"], dict[Vertex, list[Vertex]]],
-        tuple[Literal["down", "up"], dict[Vertex, list[Vertex]]],
-    ] = (
-        ("down", parents_map),
-        ("up", children_map),
+    cur_order = order
+    best = (
+        {k: list(v) for k, v in order.items()},
+        _count_crossings(edges_between, order),
     )
 
+    sweeps: list[tuple[Literal["down", "up"], dict[Vertex, list[Vertex]]]] = [
+        ("down", parents_map),
+        ("up", children_map),
+    ]
     for _ in range(max_iterations):
+        improved = False
         for direction, relation_map in sweeps:
             cur_order = _sweep(cur_order, relation_map, direction)
             crossings = _count_crossings(edges_between, cur_order)
 
             if crossings < best[1]:
                 best = (cur_order, crossings)
+                improved = True
+
+        if not improved:
+            break
 
     return best
 

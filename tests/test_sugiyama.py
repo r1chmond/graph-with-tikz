@@ -1,5 +1,6 @@
 import copy
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
@@ -552,7 +553,7 @@ def test_optimise_start_produce_better_ordering() -> None:
         Edge(c, g),
         Edge(d, f),
     ]
-    best_order, crossings = _optimise_start(order, edges)
+    best_order, crossings = _optimise_start(order, edges, 10)
 
     assert crossings == 0
     assert order == snapshot
@@ -583,13 +584,32 @@ def test_optimise_start_make_no_changes_to_already_stable_order() -> None:
     order = {1: [a, b, c], 2: [d, e, f]}
     edges_between = group_edges_by_layers(edges)
     initial_crossings = _count_crossings(edges_between, order)
-    best_order, crossings = _optimise_start(order, edges)
+    best_order, crossings = _optimise_start(order, edges, 10)
     assert crossings == initial_crossings
     assert best_order is not order
     assert best_order == order
 
 
 def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
-    # graph a -> d, b -> e, c-> f
-    # 0 crossings
-    pass
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    edges = [
+        Edge(a, d),
+        Edge(b, e),
+        Edge(c, f),
+    ]
+
+    order = {1: [a, b, c], 2: [d, e, f]}
+
+    with patch("app.sugiyama._sweep", wraps=_sweep) as spy:
+        best_order, crossings = _optimise_start(order, edges, 10)
+
+    assert spy.call_count == 2
+    assert crossings == _count_crossings(group_edges_by_layers(edges), order)
+    assert order == best_order
+    assert best_order is not order

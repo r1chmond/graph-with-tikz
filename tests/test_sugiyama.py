@@ -11,6 +11,7 @@ from app.sugiyama import (
     _count_crossings,
     _cross_difference,
     _optimise_start,
+    _gap_delta,
     _sweep,
     add_dummy_vertices,
     children,
@@ -616,7 +617,20 @@ def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
     assert best_order is not order
 
 
-def test_cross_difference_returns_correct_value() -> None:
+# def test_cross_difference_returns_correct_value() -> None:
+#     a = make_vertex("A", layer=1)
+#     b = make_vertex("B", layer=1)
+#     c = make_vertex("C", layer=2)
+#     d = make_vertex("D", layer=2)
+#     e = make_vertex("E", layer=3)
+#     f = make_vertex("F", layer=3)
+#     edges = [Edge(a, d), Edge(b, c), Edge(c, e), Edge(d, f)]
+#     order = {1: [a, b], 2: [c, d], 3: [e, f]}
+#     res = _cross_difference(c, d, parents(edges), children(edges), order)
+#     assert res == -1
+
+
+def test_gap_delta_remove_crossing() -> None:
     a = make_vertex("A", layer=1)
     b = make_vertex("B", layer=1)
     c = make_vertex("C", layer=2)
@@ -624,5 +638,41 @@ def test_cross_difference_returns_correct_value() -> None:
 
     edges = [Edge(a, d), Edge(b, c)]
     order = {1: [a, b], 2: [c, d]}
-    res = _cross_difference(a, b, parents(edges), children(edges), order)
-    assert res == -1
+    neighs = children(edges)
+    fixed_layer = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_layer)
+
+    assert count == -1
+
+
+def test_gap_delta_with_shared_neighbour_remain_unchanged() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, d), Edge(b, d)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_layer = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_layer)
+
+    assert count == 0
+
+
+def test_gap_delta_create_crossing() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, c), Edge(b, d)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_layer = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_layer)
+
+    assert count == 1

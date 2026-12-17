@@ -406,6 +406,10 @@ def _cross_difference(
     relation_below: dict[Vertex, list[Vertex]],
     order: dict[int, list[Vertex]],
 ) -> int:
+    """
+    count the crossings between x's edges and y's edges in the current
+    order, call it before, and the crossings if they trade places, call it after
+    """
     positions = {v: k for k, v in enumerate(order[x.layer])}
     lower_positions = {v: k for k, v in enumerate(order.get(x.layer + 1, []))}
     x_down_edges = [(x, v) for v in relation_below.get(x, [])]
@@ -413,47 +417,73 @@ def _cross_difference(
 
     upper_positions = {v: k for k, v in enumerate(order.get(x.layer - 1, []))}
     x_up_edges = [(x, v) for v in relation_above.get(x, [])]
-    y_up_edges = [(y, v) for v in relation_above.get(x, [])]
+    y_up_edges = [(y, v) for v in relation_above.get(y, [])]
 
     before_count = 0
     after_count = 0
     is_after_count = False
-    # down gap
-    for _ in range(2):  # before and after iterations
-        if is_after_count:
-            positions[x], positions[y] = positions[y], positions[x]
-
+    is_up_count = False
+    for i in range(4):  # before (up, down) & after(up, down) iterations
         count = 0
-        for (u1, v1), (u2, v2) in product(x_down_edges, y_down_edges, repeat=1):
-            if (positions[u1] - positions[u2]) * (
-                lower_positions[v1] - lower_positions[v2]
-            ) < 0:
-                count += 1
-        if is_after_count:
-            after_count = count
-        else:
-            before_count = count
-        is_after_count = True
+        x_edges = x_up_edges if is_up_count else x_down_edges
+        y_edges = y_up_edges if is_up_count else y_down_edges
+        for (u1, v1), (u2, v2) in product(x_edges, y_edges, repeat=1):
+            if is_up_count:
+                if (positions[u1] - positions[u2]) * (
+                    upper_positions[v1] - upper_positions[v2]
+                ) < 0:
+                    count += 1
+            else:
+                if (positions[u1] - positions[u2]) * (
+                    lower_positions[v1] - lower_positions[v2]
+                ) < 0:
+                    count += 1
 
-    positions[x], positions[y] = positions[y], positions[x]  # revert to normal
+        is_up_count = not is_up_count
 
-    # up gap
-    is_after_count = False
-    for _ in range(2):  # before and after iterations
-        if is_after_count:
-            positions[x], positions[y] = positions[y], positions[x]
-
-        count = 0
-        for (u1, v1), (u2, v2) in product(x_up_edges, y_up_edges, repeat=1):
-            if (positions[u1] - positions[u2]) * (
-                upper_positions[v1] - upper_positions[v2]
-            ) < 0:
-                count += 1
         if is_after_count:
             after_count += count
         else:
             before_count += count
-        is_after_count = True
+
+        if not is_after_count and i >= 1:
+            is_after_count = True
+            positions[x], positions[y] = positions[y], positions[x]
+
+    return after_count - before_count
+
+
+def _gap_delta(
+    x: Vertex,
+    y: Vertex,
+    neighbours: dict[Vertex, list[Vertex]],
+    fixed_positions: dict[Vertex, int],
+) -> int:
+    """
+    gap - is the space between the vertices where the edges go
+    Calc the diff between number of crossings before swapping the
+    x, y position and after.
+
+    before case - pos x is always less that pos y therefore focus only on the
+    neighbours. x(u1) and y(u2) edges cross when v1 > v2.
+
+    after case - similarly, we can ignore y(u2) and x(u1). They cross when
+    v1 < v2
+
+    Hence the position of x and y are not needed.
+    """
+    x_edges = [(x, v) for v in neighbours.get(x, [])]
+    y_edges = [(y, v) for v in neighbours.get(y, [])]
+    before_count = 0
+
+    for (_, v1), (_, v2) in product(x_edges, y_edges, repeat=1):
+        if fixed_positions[v1] > fixed_positions[v2]:
+            before_count += 1
+
+    after_count = 0
+    for (_, v1), (_, v2) in product(x_edges, y_edges, repeat=1):
+        if fixed_positions[v1] < fixed_positions[v2]:
+            after_count += 1
 
     return after_count - before_count
 

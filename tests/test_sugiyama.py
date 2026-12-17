@@ -9,9 +9,8 @@ from app.helper import is_acyclic
 from app.sugiyama import (
     _barycenter_layer,
     _count_crossings,
-    _cross_difference,
-    _optimise_start,
     _gap_delta,
+    _optimise_start,
     _sweep,
     add_dummy_vertices,
     children,
@@ -639,9 +638,9 @@ def test_gap_delta_remove_crossing() -> None:
     edges = [Edge(a, d), Edge(b, c)]
     order = {1: [a, b], 2: [c, d]}
     neighs = children(edges)
-    fixed_layer = {v: k for k, v in enumerate(order[c.layer])}
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
 
-    count = _gap_delta(a, b, neighs, fixed_layer)
+    count = _gap_delta(a, b, neighs, fixed_positions)
 
     assert count == -1
 
@@ -655,9 +654,9 @@ def test_gap_delta_with_shared_neighbour_remain_unchanged() -> None:
     edges = [Edge(a, d), Edge(b, d)]
     order = {1: [a, b], 2: [c, d]}
     neighs = children(edges)
-    fixed_layer = {v: k for k, v in enumerate(order[c.layer])}
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
 
-    count = _gap_delta(a, b, neighs, fixed_layer)
+    count = _gap_delta(a, b, neighs, fixed_positions)
 
     assert count == 0
 
@@ -671,8 +670,24 @@ def test_gap_delta_create_crossing() -> None:
     edges = [Edge(a, c), Edge(b, d)]
     order = {1: [a, b], 2: [c, d]}
     neighs = children(edges)
-    fixed_layer = {v: k for k, v in enumerate(order[c.layer])}
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
 
-    count = _gap_delta(a, b, neighs, fixed_layer)
+    count = _gap_delta(a, b, neighs, fixed_positions)
 
     assert count == 1
+
+
+def test_gap_delta_with_no_neighbours_remain_unchanged() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, d)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_positions)
+
+    assert count == 0

@@ -464,6 +464,8 @@ def _gap_delta(
     Calc the diff between number of crossings before swapping the
     x, y position and after.
 
+    y is immediately right of x, so
+
     before case - pos x is always less that pos y therefore focus only on the
     neighbours. x(u1) and y(u2) edges cross when v1 > v2.
 
@@ -471,17 +473,16 @@ def _gap_delta(
     v1 < v2
 
     Hence the position of x and y are not needed.
+    complexity: deg(x) * deg(y)
     """
-    x_edges = [(x, v) for v in neighbours.get(x, [])]
-    y_edges = [(y, v) for v in neighbours.get(y, [])]
     before_count = 0
 
-    for (_, v1), (_, v2) in product(x_edges, y_edges, repeat=1):
+    for v1, v2 in product(neighbours.get(x, []), neighbours.get(y, [])):
         if fixed_positions[v1] > fixed_positions[v2]:
             before_count += 1
 
     after_count = 0
-    for (_, v1), (_, v2) in product(x_edges, y_edges, repeat=1):
+    for v1, v2 in product(neighbours.get(x, []), neighbours.get(y, [])):
         if fixed_positions[v1] < fixed_positions[v2]:
             after_count += 1
 

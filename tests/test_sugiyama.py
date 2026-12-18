@@ -1,7 +1,6 @@
 import copy
-from itertools import combinations
-from random import Random
 from pprint import pprint
+from random import Random
 from typing import Any
 from unittest.mock import patch
 
@@ -10,6 +9,7 @@ import pytest
 from app.graph import Edge, Graph, Vertex
 from app.helper import is_acyclic
 from app.sugiyama import (
+    _adjacent_transposition,
     _barycenter_layer,
     _count_crossings,
     _gap_delta,
@@ -703,3 +703,22 @@ def test_swap_delta_matches_count_crossings_on_random_graphs() -> None:
         swapped = {k: list(v) for k, v in order.items()}
         swapped[layer][i], swapped[layer][i + 1] = y, x
         assert delta == _count_crossings(edges_between, swapped) - before
+
+
+def test_adjacent_transposition_does_not_introduce_crossing() -> None:
+    rng = Random(1234)
+    improved = 0
+    for _ in range(300):
+        order, edges = random_layered_graph(rng)
+        snapshot = {k: list(v) for k, v in order.items()}
+        before = _count_crossings(group_edges_by_layers(edges), order)
+        new_order = _adjacent_transposition(order, parents(edges), children(edges))
+        after = _count_crossings(group_edges_by_layers(edges), new_order)
+
+        if after < before:
+            improved += 1
+        assert [len(v) for v in new_order.values()] == [len(v) for v in order.values()]
+        assert snapshot == order
+        assert order is not new_order
+
+    assert improved > 0

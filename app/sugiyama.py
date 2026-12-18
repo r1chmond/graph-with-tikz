@@ -399,60 +399,6 @@ def _optimise_start(
     return best
 
 
-def _cross_difference(
-    x: Vertex,
-    y: Vertex,
-    relation_above: dict[Vertex, list[Vertex]],
-    relation_below: dict[Vertex, list[Vertex]],
-    order: dict[int, list[Vertex]],
-) -> int:
-    """
-    count the crossings between x's edges and y's edges in the current
-    order, call it before, and the crossings if they trade places, call it after
-    """
-    positions = {v: k for k, v in enumerate(order[x.layer])}
-    lower_positions = {v: k for k, v in enumerate(order.get(x.layer + 1, []))}
-    x_down_edges = [(x, v) for v in relation_below.get(x, [])]
-    y_down_edges = [(y, v) for v in relation_below.get(y, [])]
-
-    upper_positions = {v: k for k, v in enumerate(order.get(x.layer - 1, []))}
-    x_up_edges = [(x, v) for v in relation_above.get(x, [])]
-    y_up_edges = [(y, v) for v in relation_above.get(y, [])]
-
-    before_count = 0
-    after_count = 0
-    is_after_count = False
-    is_up_count = False
-    for i in range(4):  # before (up, down) & after(up, down) iterations
-        count = 0
-        x_edges = x_up_edges if is_up_count else x_down_edges
-        y_edges = y_up_edges if is_up_count else y_down_edges
-        for (u1, v1), (u2, v2) in product(x_edges, y_edges, repeat=1):
-            if is_up_count:
-                if (positions[u1] - positions[u2]) * (
-                    upper_positions[v1] - upper_positions[v2]
-                ) < 0:
-                    count += 1
-            else:
-                if (positions[u1] - positions[u2]) * (
-                    lower_positions[v1] - lower_positions[v2]
-                ) < 0:
-                    count += 1
-
-        is_up_count = not is_up_count
-
-        if is_after_count:
-            after_count += count
-        else:
-            before_count += count
-
-        if not is_after_count and i >= 1:
-            is_after_count = True
-            positions[x], positions[y] = positions[y], positions[x]
-
-    return after_count - before_count
-
-
 def _gap_delta(
     x: Vertex,
     y: Vertex,
@@ -506,6 +452,46 @@ def _swap_delta(
     return _gap_delta(x, y, parents_map, above_positions) + _gap_delta(
         x, y, children_map, below_positions
     )
+
+
+def _adjacent_transposition(
+    order: dict[int, list[Vertex]],
+    parents_map: dict[Vertex, list[Vertex]],
+    children_map: dict[Vertex, list[Vertex]],
+) -> dict[int, list[Vertex]]:
+    new_order = {l: list(v) for l, v in order.items()}
+
+    changed = True
+    while changed:
+        changed = False
+        for layer in sorted(order):
+            swapped = True
+            while swapped:
+                swapped = False
+                vertices = new_order.get(layer, [])
+                above_positions = _get_positions(new_order, layer - 1)
+                below_positions = _get_positions(new_order, layer + 1)
+                for i in range(len(vertices) - 1):
+                    x, y = i, i + 1
+                    if (
+                        _swap_delta(
+                            vertices[x],
+                            vertices[y],
+                            parents_map,
+                            above_positions,
+                            children_map,
+                            below_positions,
+                        )
+                        < 0
+                    ):
+                        new_order[layer][x], new_order[layer][y] = (
+                            new_order[layer][y],
+                            new_order[layer][x],
+                        )
+                        swapped = True
+                        changed = True
+
+    return new_order
 
 
 def sifting(graph: Graph) -> None:

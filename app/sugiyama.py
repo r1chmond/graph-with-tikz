@@ -476,14 +476,12 @@ def _gap_delta(
     complexity: deg(x) * deg(y)
     """
     before_count = 0
+    after_count = 0
 
     for v1, v2 in product(neighbours.get(x, []), neighbours.get(y, [])):
         if fixed_positions[v1] > fixed_positions[v2]:
             before_count += 1
-
-    after_count = 0
-    for v1, v2 in product(neighbours.get(x, []), neighbours.get(y, [])):
-        if fixed_positions[v1] < fixed_positions[v2]:
+        elif fixed_positions[v1] < fixed_positions[v2]:
             after_count += 1
 
     return after_count - before_count

@@ -616,19 +616,6 @@ def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
     assert best_order is not order
 
 
-# def test_cross_difference_returns_correct_value() -> None:
-#     a = make_vertex("A", layer=1)
-#     b = make_vertex("B", layer=1)
-#     c = make_vertex("C", layer=2)
-#     d = make_vertex("D", layer=2)
-#     e = make_vertex("E", layer=3)
-#     f = make_vertex("F", layer=3)
-#     edges = [Edge(a, d), Edge(b, c), Edge(c, e), Edge(d, f)]
-#     order = {1: [a, b], 2: [c, d], 3: [e, f]}
-#     res = _cross_difference(c, d, parents(edges), children(edges), order)
-#     assert res == -1
-
-
 def test_gap_delta_remove_crossing() -> None:
     a = make_vertex("A", layer=1)
     b = make_vertex("B", layer=1)

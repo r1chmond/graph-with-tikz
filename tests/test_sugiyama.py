@@ -1,4 +1,7 @@
 import copy
+from itertools import combinations
+from random import Random
+from pprint import pprint
 from typing import Any
 from unittest.mock import patch
 
@@ -11,6 +14,7 @@ from app.sugiyama import (
     _count_crossings,
     _gap_delta,
     _optimise_start,
+    _swap_delta,
     _sweep,
     add_dummy_vertices,
     children,
@@ -19,7 +23,7 @@ from app.sugiyama import (
     longest_path_layer_assigment,
     parents,
 )
-from tests.seed import make_vertex
+from tests.seed import make_vertex, random_layered_graph
 
 # ====================
 # dfs cycle removal tests
@@ -678,3 +682,24 @@ def test_gap_delta_with_no_neighbours_remain_unchanged() -> None:
     count = _gap_delta(a, b, neighs, fixed_positions)
 
     assert count == 0
+
+
+def test_swap_delta_matches_count_crossings_on_random_graphs() -> None:
+    rng = Random(1234)
+    for _ in range(300):
+        order, edges = random_layered_graph(rng)
+        parents_map, children_map = parents(edges), children(edges)
+        edges_between = group_edges_by_layers(edges)
+        before = _count_crossings(edges_between, order)
+
+        layer = rng.choice(sorted(order))
+        i = rng.randrange(len(order[layer]) - 1)
+        x, y = order[layer][i], order[layer][i + 1]
+
+        above = {v: k for k, v in enumerate(order.get(layer - 1, []))}
+        below = {v: k for k, v in enumerate(order.get(layer + 1, []))}
+        delta = _swap_delta(x, y, parents_map, above, children_map, below)
+
+        swapped = {k: list(v) for k, v in order.items()}
+        swapped[layer][i], swapped[layer][i + 1] = y, x
+        assert delta == _count_crossings(edges_between, swapped) - before

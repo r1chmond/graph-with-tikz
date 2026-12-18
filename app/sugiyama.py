@@ -487,6 +487,27 @@ def _gap_delta(
     return after_count - before_count
 
 
+def _get_positions(order: dict[int, list[Vertex]], layer: int) -> dict[Vertex, int]:
+    return {v: k for k, v in enumerate(order.get(layer, []))}
+
+
+def _swap_delta(
+    x: Vertex,
+    y: Vertex,
+    parents_map: dict[Vertex, list[Vertex]],
+    above_positions: dict[Vertex, int],
+    children_map: dict[Vertex, list[Vertex]],
+    below_positions: dict[Vertex, int],
+) -> int:
+    """
+    the sum of the gap delta above and below
+    """
+
+    return _gap_delta(x, y, parents_map, above_positions) + _gap_delta(
+        x, y, children_map, below_positions
+    )
+
+
 def sifting(graph: Graph) -> None:
     """
     Performs the second phase of TALA's(Terrastruct's AutoLayout Approach) method for minimising edge crossings.

@@ -1,13 +1,22 @@
 import copy
+from pprint import pprint
+from random import Random
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 
 from app.graph import Edge, Graph, Vertex
 from app.helper import is_acyclic
 from app.sugiyama import (
+    _adjacent_transposition,
     _barycenter_layer,
     _count_crossings,
+    _gap_delta,
+    _init_orderings,
+    _optimise_start,
+    _swap_delta,
+    _sweep,
     add_dummy_vertices,
     children,
     dfs_cycle_removal,
@@ -15,7 +24,7 @@ from app.sugiyama import (
     longest_path_layer_assigment,
     parents,
 )
-from tests.seed import make_vertex
+from tests.seed import make_vertex, random_layered_graph
 
 # ====================
 # dfs cycle removal tests
@@ -319,7 +328,7 @@ def test_crossing_count_responds_to_the_order_of_vertices() -> None:
     order: dict[int, list[Vertex]] = {}
     for v in graph.vertices:
         order.setdefault(v.layer, []).append(v)
-    edges_between = group_edges_by_layers(graph)
+    edges_between = group_edges_by_layers(graph.edges)
     cross_count = _count_crossings(edges_between, order)
     assert cross_count == 0
     order[1] = [order[1][1], order[1][0]]  # swap A, B pos to B, A
@@ -433,3 +442,303 @@ def test_barycenter_with_no_mutation() -> None:
     reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
 
     assert [v.vertex_id for v in reordered_list] == ["D", "F", "E"]
+
+
+def test_sweep_reorders_vertices_in_both_directions_reduces_crossings() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=1)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+    g = make_vertex("G", layer=2)
+    h = make_vertex("H", layer=2)
+
+    order = {1: [a, b, c, d], 2: [e, f, g, h]}
+    snapshot = {k: list(v) for k, v in order.items()}
+    edges = [
+        Edge(a, e),
+        Edge(a, h),
+        Edge(b, f),
+        Edge(c, g),
+        Edge(d, f),
+    ]
+
+    edges_between = group_edges_by_layers(edges)
+    assert _count_crossings(edges_between, order) == 4
+    neighbours_map = parents(edges)
+    down_order = _sweep(order, neighbours_map, "down")
+    assert set(down_order[2]) == set(order[2])
+    assert order == snapshot
+    assert down_order[1] is not order[1]
+    assert [v.vertex_id for v in down_order[2]] == ["E", "H", "F", "G"]
+    assert _count_crossings(edges_between, down_order) == 1
+
+    order = down_order
+    snapshot = {k: list(v) for k, v in order.items()}
+    neighbours_map = children(edges)
+    up_order = _sweep(order, neighbours_map, "up")
+    assert set(up_order[1]) == set(order[1])
+    assert order == snapshot
+    assert up_order[2] is not order[2]
+    assert [v.vertex_id for v in up_order[1]] == ["A", "B", "D", "C"]
+    assert _count_crossings(edges_between, up_order) == 0
+
+
+def test_sweep_on_an_empty_order() -> None:
+    with pytest.raises(ValueError, match="Order cannot be empty"):
+        _sweep({}, {}, "down")
+
+
+def test_sweep_on_unknown_direction() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=1)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+    g = make_vertex("G", layer=2)
+    h = make_vertex("H", layer=2)
+
+    order = {1: [a, b, c, d], 2: [e, f, g, h]}
+    neighbours_map = {a: [e, h]}
+    with pytest.raises(ValueError, match="Unknown direction"):
+        _sweep(order, neighbours_map, "side")  # type: ignore
+
+
+def test_sweep_is_stable_when_all_barycenters_tie() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    edges = [
+        Edge(a, f),
+        Edge(a, e),
+        Edge(a, d),
+        Edge(b, f),
+        Edge(b, e),
+        Edge(b, d),
+        Edge(c, d),
+        Edge(c, e),
+        Edge(c, f),
+    ]
+
+    order = {1: [a, b, c], 2: [d, e, f]}
+    neighbours_map = parents(edges)
+
+    new_order = _sweep(order, neighbours_map, "down")
+    assert new_order == order
+    assert new_order is not order
+
+    neighbours_map = children(edges)
+    order = new_order
+    new_order = _sweep(order, neighbours_map, "up")
+    assert new_order == order
+    assert new_order is not order
+
+
+def test_optimise_start_produce_better_ordering() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=1)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+    g = make_vertex("G", layer=2)
+    h = make_vertex("H", layer=2)
+
+    order = {1: [a, b, c, d], 2: [e, f, g, h]}
+    snapshot = {k: list(v) for k, v in order.items()}
+    edges = [
+        Edge(a, e),
+        Edge(a, h),
+        Edge(b, f),
+        Edge(c, g),
+        Edge(d, f),
+    ]
+    best_order, crossings = _optimise_start(order, edges, 10)
+
+    assert crossings == 0
+    assert order == snapshot
+    assert [v.vertex_id for v in best_order[1]] == ["A", "B", "D", "C"]
+    assert [v.vertex_id for v in best_order[2]] == ["E", "H", "F", "G"]
+
+
+def test_optimise_start_make_no_changes_to_already_stable_order() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    edges = [
+        Edge(a, f),
+        Edge(a, e),
+        Edge(a, d),
+        Edge(b, f),
+        Edge(b, e),
+        Edge(b, d),
+        Edge(c, d),
+        Edge(c, e),
+        Edge(c, f),
+    ]
+
+    order = {1: [a, b, c], 2: [d, e, f]}
+    edges_between = group_edges_by_layers(edges)
+    initial_crossings = _count_crossings(edges_between, order)
+    best_order, crossings = _optimise_start(order, edges, 10)
+    assert crossings == initial_crossings
+    assert best_order is not order
+    assert best_order == order
+
+
+def test_optimise_start_make_no_changes_to_already_optimal_order() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=1)
+    d = make_vertex("D", layer=2)
+    e = make_vertex("E", layer=2)
+    f = make_vertex("F", layer=2)
+
+    edges = [
+        Edge(a, d),
+        Edge(b, e),
+        Edge(c, f),
+    ]
+
+    order = {1: [a, b, c], 2: [d, e, f]}
+
+    with patch("app.sugiyama._sweep", wraps=_sweep) as spy:
+        best_order, crossings = _optimise_start(order, edges, 10)
+
+    assert spy.call_count == 2
+    assert crossings == _count_crossings(group_edges_by_layers(edges), order)
+    assert order == best_order
+    assert best_order is not order
+
+
+def test_gap_delta_remove_crossing() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, d), Edge(b, c)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_positions)
+
+    assert count == -1
+
+
+def test_gap_delta_with_shared_neighbour_remain_unchanged() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, d), Edge(b, d)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_positions)
+
+    assert count == 0
+
+
+def test_gap_delta_create_crossing() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, c), Edge(b, d)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_positions)
+
+    assert count == 1
+
+
+def test_gap_delta_with_no_neighbours_remain_unchanged() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=1)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=2)
+
+    edges = [Edge(a, d)]
+    order = {1: [a, b], 2: [c, d]}
+    neighs = children(edges)
+    fixed_positions = {v: k for k, v in enumerate(order[c.layer])}
+
+    count = _gap_delta(a, b, neighs, fixed_positions)
+
+    assert count == 0
+
+
+def test_swap_delta_matches_count_crossings_on_random_graphs() -> None:
+    rng = Random(1234)
+    for _ in range(300):
+        order, edges = random_layered_graph(rng)
+        parents_map, children_map = parents(edges), children(edges)
+        edges_between = group_edges_by_layers(edges)
+        before = _count_crossings(edges_between, order)
+
+        layer = rng.choice(sorted(order))
+        i = rng.randrange(len(order[layer]) - 1)
+        x, y = order[layer][i], order[layer][i + 1]
+
+        above = {v: k for k, v in enumerate(order.get(layer - 1, []))}
+        below = {v: k for k, v in enumerate(order.get(layer + 1, []))}
+        delta = _swap_delta(x, y, parents_map, above, children_map, below)
+
+        swapped = {k: list(v) for k, v in order.items()}
+        swapped[layer][i], swapped[layer][i + 1] = y, x
+        assert delta == _count_crossings(edges_between, swapped) - before
+
+
+def test_adjacent_transposition_does_not_introduce_crossing() -> None:
+    rng = Random(1234)
+    improved = 0
+    for _ in range(300):
+        order, edges = random_layered_graph(rng)
+        snapshot = {k: list(v) for k, v in order.items()}
+        before = _count_crossings(group_edges_by_layers(edges), order)
+        new_order = _adjacent_transposition(order, parents(edges), children(edges))
+        after = _count_crossings(group_edges_by_layers(edges), new_order)
+
+        if after < before:
+            improved += 1
+        assert [len(v) for v in new_order.values()] == [len(v) for v in order.values()]
+        assert snapshot == order
+        assert order is not new_order
+
+    assert improved > 0
+
+
+# ======================
+# test initial orderings
+# ======================
+
+
+def test_init_orderings() -> None:
+    rng = Random(1234)
+    order, edges = random_layered_graph(rng)
+    print()
+    pprint(order)
+    print()
+    pprint(edges)
+    print()
+    orderings = _init_orderings(order, edges, 24, 1)
+    pprint(orderings)
+
+    assert True

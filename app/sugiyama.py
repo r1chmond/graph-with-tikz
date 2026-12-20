@@ -1,9 +1,12 @@
 import copy
 from collections import defaultdict, deque
-from itertools import combinations
+from itertools import combinations, pairwise, product
+from random import Random
+from typing import Literal
 
 # from app import helper
 from app.data import load_graph_data
+from app.exceptions import InvalidValueError
 from app.graph import Edge, Graph, Vertex
 
 
@@ -234,12 +237,12 @@ def layer_cross_minimisation(graph: Graph) -> None:
         i += 1
 
 
-def group_edges_by_layers(graph: Graph) -> dict[int, list[tuple[Vertex, Vertex]]]:
+def group_edges_by_layers(edges: list[Edge]) -> dict[int, list[tuple[Vertex, Vertex]]]:
     edges_between: dict[int, list[tuple[Vertex, Vertex]]] = {}
-    for e in graph.edges:
+    for e in edges:
         if e.tail.layer != e.head.layer + 1:
-            raise ValueError(
-                f"The difference between tail layer and head layer must be 1. {(e.tail.layer, e.head.layer)}"
+            raise InvalidValueError(
+                f"The difference between tail layer and head layer must be 1. ({e.head}_L{e.head.layer},{e.tail}_L{e.tail.layer})"
             )
         edges_between.setdefault(e.head.layer, []).append((e.head, e.tail))
     return edges_between
@@ -333,6 +336,209 @@ def _barycenter_layer(
         j += 1
 
     return result
+
+
+def _sweep(
+    order: dict[int, list[Vertex]],
+    neighbours_map: dict[Vertex, list[Vertex]],
+    direction: Literal["down", "up"],
+) -> dict[int, list[Vertex]]:
+
+    if not order:
+        raise InvalidValueError("Order cannot be empty")
+    if direction not in ("down", "up"):
+        raise InvalidValueError(f"Unknown direction: {direction!r}")
+
+    reverse = direction == "up"
+
+    sorted_items = sorted(order.items(), key=lambda kv: kv[0], reverse=reverse)
+    new_order: dict[int, list[Vertex]] = {}
+    first_layer, first_vertices = sorted_items[0]
+    new_order[first_layer] = list(first_vertices)
+
+    for (prev_layer, _), (layer, vertices_to_reorder) in pairwise(sorted_items):
+        new_order[layer] = _barycenter_layer(
+            new_order[prev_layer], vertices_to_reorder, neighbours_map
+        )
+
+    return new_order
+
+
+def _optimise_start(
+    order: dict[int, list[Vertex]], edges: list[Edge], max_iterations: int
+) -> tuple[dict[int, list[Vertex]], int]:
+    if max_iterations < 1:
+        raise InvalidValueError(
+            f"Maximum must be greater than or equal to 1. max_iterations = {max_iterations}"
+        )
+    edges_between = group_edges_by_layers(edges)
+    parents_map = parents(edges)
+    children_map = children(edges)
+
+    cur_order = order
+    best = (
+        {k: list(v) for k, v in order.items()},
+        _count_crossings(edges_between, order),
+    )
+
+    sweeps: list[tuple[Literal["down", "up"], dict[Vertex, list[Vertex]]]] = [
+        ("down", parents_map),
+        ("up", children_map),
+    ]
+    for _ in range(max_iterations):
+        improved = False
+        for direction, relation_map in sweeps:
+            cur_order = _sweep(cur_order, relation_map, direction)
+            crossings = _count_crossings(edges_between, cur_order)
+
+            if crossings < best[1]:
+                best = (cur_order, crossings)
+                improved = True
+
+        if not improved:
+            break
+
+    return best
+
+
+def _gap_delta(
+    x: Vertex,
+    y: Vertex,
+    neighbours: dict[Vertex, list[Vertex]],
+    fixed_positions: dict[Vertex, int],
+) -> int:
+    """
+    gap - is the space between the vertices where the edges go
+    Calc the diff between number of crossings before swapping the
+    x, y position and after.
+
+    y is immediately right of x, so
+
+    before case - pos x is always less that pos y therefore focus only on the
+    neighbours. x(u1) and y(u2) edges cross when v1 > v2.
+
+    after case - similarly, we can ignore y(u2) and x(u1). They cross when
+    v1 < v2
+
+    Hence the position of x and y are not needed.
+    complexity: deg(x) * deg(y)
+    """
+    before_count = 0
+    after_count = 0
+
+    for v1, v2 in product(neighbours.get(x, []), neighbours.get(y, [])):
+        if fixed_positions[v1] > fixed_positions[v2]:
+            before_count += 1
+        elif fixed_positions[v1] < fixed_positions[v2]:
+            after_count += 1
+
+    return after_count - before_count
+
+
+def _get_positions(order: dict[int, list[Vertex]], layer: int) -> dict[Vertex, int]:
+    return {v: k for k, v in enumerate(order.get(layer, []))}
+
+
+def _swap_delta(
+    x: Vertex,
+    y: Vertex,
+    parents_map: dict[Vertex, list[Vertex]],
+    above_positions: dict[Vertex, int],
+    children_map: dict[Vertex, list[Vertex]],
+    below_positions: dict[Vertex, int],
+) -> int:
+    """
+    the sum of the gap delta above and below
+    """
+
+    return _gap_delta(x, y, parents_map, above_positions) + _gap_delta(
+        x, y, children_map, below_positions
+    )
+
+
+def _adjacent_transposition(
+    order: dict[int, list[Vertex]],
+    parents_map: dict[Vertex, list[Vertex]],
+    children_map: dict[Vertex, list[Vertex]],
+) -> dict[int, list[Vertex]]:
+    """
+    scan each layer until there is no swap.
+    continue iteration until there is no changes in the entire graph.
+    """
+    new_order = {l: list(v) for l, v in order.items()}
+
+    changed = True
+    while changed:
+        changed = False
+        for layer in sorted(order):
+            swapped = True
+            while swapped:
+                swapped = False
+                vertices = new_order.get(layer, [])
+                above_positions = _get_positions(new_order, layer - 1)
+                below_positions = _get_positions(new_order, layer + 1)
+                for i in range(len(vertices) - 1):
+                    x, y = i, i + 1
+                    if (
+                        _swap_delta(
+                            vertices[x],
+                            vertices[y],
+                            parents_map,
+                            above_positions,
+                            children_map,
+                            below_positions,
+                        )
+                        < 0
+                    ):
+                        new_order[layer][x], new_order[layer][y] = (
+                            new_order[layer][y],
+                            new_order[layer][x],
+                        )
+                        swapped = True
+                        changed = True
+
+    return new_order
+
+
+def _init_orderings(
+    initial_order: dict[int, list[Vertex]], edges: list[Edge], n_starts: int, seed: int
+) -> list[dict[int, list[Vertex]]]:
+    rng = Random(seed)
+
+    children_map = children(edges)
+    all_vertices: list[Vertex] = []
+    for vs in initial_order.values():
+        all_vertices.extend(list(vs))
+    orderings: list[dict[int, list[Vertex]]] = []  # change to set?
+
+    for _ in range(n_starts):
+        visited: set[Vertex] = set()
+        dfs_order: list[Vertex] = []
+
+        roots = rng.sample(all_vertices.copy(), k=len(all_vertices))
+
+        def dfs(src: Vertex) -> None:
+            visited.add(src)  # noqa: B023
+            dfs_order.append(src)  # noqa: B023
+            neighbours = children_map.get(src, [])
+
+            for neigh in rng.sample(neighbours, k=len(neighbours)):
+                if neigh not in visited:  # noqa: B023
+                    dfs(neigh)
+
+        for root in roots:
+            if root not in visited:
+                dfs(root)
+
+        positions = {v: i for i, v in enumerate(dfs_order)}
+
+        ordering = {
+            layer: sorted(vertices, key=lambda v: positions[v])
+            for layer, vertices in initial_order.items()
+        }
+        orderings.append(ordering)
+
+    return orderings
 
 
 def sifting(graph: Graph) -> None:

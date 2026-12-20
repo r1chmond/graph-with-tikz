@@ -6,6 +6,7 @@ from app import sugiyama, tikz_generator_app
 from app.data import load_graph_data
 from app.graph import Edge, Graph, Vertex
 from app.tikz_generator import TikzCodeGenerator
+from tests.seed import make_vertex
 
 # target = Path().cwd() / "json_examples" / "need_dummy.json"
 
@@ -33,3 +34,14 @@ from app.tikz_generator import TikzCodeGenerator
 # root.minsize(500, 600)
 # root.maxsize(800, 620)
 # root.mainloop()
+
+a = make_vertex("A", layer=1)
+b = make_vertex("B", layer=1)
+c = make_vertex("C", layer=2)
+d = make_vertex("D", layer=2)
+e = make_vertex("E", layer=3)
+f = make_vertex("F", layer=3)
+edges = [Edge(a, d), Edge(a, c), Edge(b, c), Edge(c, e), Edge(d, f), Edge(d, e)]
+order = {1: [a, b], 2: [c, d], 3: [e, f]}
+
+sugiyama._init_orderings(order, edges, 1, 1)

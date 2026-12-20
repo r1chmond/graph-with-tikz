@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from app.graph import Graph, Vertex
+from app.graph import Graph, Vertex, Edge
 from tests.seed import make_edge, make_vertex
 
 
@@ -64,13 +64,13 @@ def test_dict_keeps_the_first_key_object_but_takes_the_new_value(
 
 
 def test_vertex_id_reassign_raises_attribute_error() -> None:
-    vertex = make_vertex("1")
+    vertex = make_vertex("idx1")
     with pytest.raises(
-        AttributeError, match="property 'vertex_id' of 'Vertex' object has no setter"
+        AttributeError, match="property 'id' of 'Vertex' object has no setter"
     ):
-        vertex.vertex_id = "2"  # type: ignore[misc]
+        vertex.id = 999  # type: ignore[misc]
 
-    assert vertex.vertex_id == "1"
+    assert vertex.id == 1
 
 
 # ================
@@ -89,6 +89,7 @@ def test_edges_with_different_values_but_head_and_tail_reversed_are_same(
     first: dict[str, Any], second: dict[str, Any]
 ) -> None:
     first_edge = make_edge(head_v_id="1", tail_v_id="2", **first)
+    Vertex.reset_counter()
     second_edge = make_edge(head_v_id="1", tail_v_id="2", **second)
 
     assert first_edge == second_edge
@@ -96,8 +97,8 @@ def test_edges_with_different_values_but_head_and_tail_reversed_are_same(
 
 
 def test_edges_with_different_heads_are_not_equal() -> None:
-    first_edge = make_edge(head_v_id="1", tail_v_id="3")
-    second_edge = make_edge(head_v_id="2", tail_v_id="3")
+    first_edge = make_edge(head_v_id="1", tail_v_id="2")
+    second_edge = Edge(make_vertex("3"), first_edge.tail)
 
     assert first_edge != second_edge
 
@@ -117,6 +118,7 @@ def test_edge_comparison_with_other_types_is_deferred_to_the_other_operand() -> 
 
 def test_edge_set_keeps_the_first_object_for_a_repeated_id() -> None:
     first_edge = make_edge(head_v_id="1", tail_v_id="2")
+    Vertex.reset_counter()
     second_edge = make_edge(head_v_id="1", tail_v_id="2")
     edges = {first_edge}
     edges.add(second_edge)
@@ -127,6 +129,7 @@ def test_edge_set_keeps_the_first_object_for_a_repeated_id() -> None:
 
 def test_edge_dict_keeps_the_first_key_but_takes_the_new_value() -> None:
     first_edge = make_edge(head_v_id="1", tail_v_id="2")
+    Vertex.reset_counter()
     second_edge = make_edge(head_v_id="1", tail_v_id="2")
     edges = {first_edge: 1}
     edges[second_edge] = 2
@@ -167,6 +170,7 @@ def test_graph_vertices_and_edges_are_deterministic() -> None:
         "2": {"next": [{"id": "3"}]},
     }
     first_graph = Graph(validated_data)
+    Vertex.reset_counter()
     second_graph = Graph(validated_data)
 
     assert {v for v in first_graph.vertices} == {v for v in second_graph.vertices}

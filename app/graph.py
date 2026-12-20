@@ -1,12 +1,15 @@
+from itertools import count
 from typing import Any
 
 from app.constants import GLOBAL_PROP_KEYWORDS, TOP_LEVEL_KEYWORDS
 
 
 class Vertex:
+    _counter = count(1)
+
     def __init__(
         self,
-        vertex_id: str,
+        id_from_json: str,
         vertex_type: str,
         shape_fill: str,
         shape_color: str,
@@ -15,6 +18,7 @@ class Vertex:
         layer: int = 0,
         is_dummy: bool = False,
         position: tuple[int, int] = (0, 0),
+        id_: int | None = None,
     ) -> None:
         """
         Initialise a Vertex object
@@ -28,7 +32,10 @@ class Vertex:
             layer (int, optional) -- The layer of the vertex (default 0).
             position (Tuple[int,int], optional) -- The position of the vertex (default (0,0)).
         """
-        self._vertex_id = vertex_id  # id doesnt change
+        if id_ is None:
+            id_ = next(self._counter)
+        self._id = id_  # id doesnt change
+        self._id_from_json = id_from_json
         self.label = label
         self.layer = layer
         self.vertex_type = vertex_type
@@ -43,14 +50,26 @@ class Vertex:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Vertex):
             return NotImplemented
-        return self.vertex_id == other.vertex_id
+        return self._id == other.id
 
     def __hash__(self) -> int:
-        return hash(self.vertex_id)
+        return hash(self._id)
 
     @property
-    def vertex_id(self) -> str:
-        return self._vertex_id
+    def id(self) -> int:
+        return self._id
+
+    @property
+    def id_from_json(self) -> str:
+        return self._id_from_json
+
+    @id_from_json.setter
+    def id_from_json(self, value: str) -> None:
+        self._id_from_json = value
+
+    @classmethod
+    def reset_counter(cls: type["Vertex"], start: int = 1) -> None:
+        cls._counter = count(start)
 
     def __repr__(self) -> str:
         symbol = ""
@@ -58,7 +77,7 @@ class Vertex:
             symbol = "+"
         elif self.is_sink:
             symbol = "-"
-        return f"{symbol}V<{self.vertex_id}>_{self.layer}"
+        return f"{symbol}V[{self._id}-{self._id_from_json}-L{self.layer}]"
 
 
 class Edge:
@@ -283,7 +302,7 @@ class Graph:
         """
         return [edge for edge in self.edges if edge.tail == vertex]
 
-    def get_vertex(self, vertex_id: str) -> Vertex | None:
+    def get_vertex(self, id_from_json: str) -> Vertex | None:
         """
         Get a vertex by its ID.
 
@@ -293,7 +312,7 @@ class Graph:
             Vertex -- The vertex with the given ID if found, otherwise None.
         """
         for v in self.vertices:
-            if vertex_id == v.vertex_id:
+            if id_from_json == v.id_from_json:
                 return v
         return None
 

@@ -30,6 +30,7 @@ def two_vertices() -> tuple[Vertex, Vertex]:
         layer=1,
         position=(1, 1),
     )
+    Vertex.reset_counter()
     second = make_vertex(
         "1",
         vertex_type="decision",
@@ -41,6 +42,14 @@ def two_vertices() -> tuple[Vertex, Vertex]:
         position=(2, 2),
     )
     return first, second
+
+
+@pytest.fixture(autouse=True)
+def rvc() -> None:
+    """
+    rvc means reset vertex_id counter
+    """
+    Vertex.reset_counter()
 
 
 @pytest.fixture

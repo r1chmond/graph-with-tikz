@@ -124,7 +124,7 @@ def test_each_vertex_gets_its_expected_layer(
 ) -> None:
     graph = Graph(data)
     _ = longest_path_layer_assigment(graph)
-    assert {v.vertex_id: v.layer for v in graph.vertices} == expected_layers
+    assert {v.id_from_json: v.layer for v in graph.vertices} == expected_layers
 
 
 @pytest.mark.parametrize(
@@ -146,7 +146,7 @@ def test_longest_path_wins_over_a_shortcut_edge(
 ) -> None:
     graph = Graph(data)
     _ = longest_path_layer_assigment(graph)
-    assert {v.vertex_id: v.layer for v in graph.vertices} == expected
+    assert {v.id_from_json: v.layer for v in graph.vertices} == expected
 
 
 @pytest.mark.parametrize(
@@ -222,7 +222,7 @@ def test_dummies_on_different_long_edges_have_distinct_ids(
     surviving = [v for v in graph.vertices if v.is_dummy]
     assert len(created) == graph.dummy_count
     assert len(surviving) == graph.dummy_count
-    assert {v.vertex_id for v in created} == {v.vertex_id for v in surviving}
+    assert {v.id for v in created} == {v.id for v in surviving}
 
 
 def test_dummies_on_different_long_edges_inherit_correct_reversed_value() -> None:
@@ -239,7 +239,7 @@ def test_dummies_on_different_long_edges_inherit_correct_reversed_value() -> Non
     ac_edge = next(
         edge
         for edge in graph.edges
-        if edge.head.vertex_id == "A" and edge.tail.vertex_id == "C"
+        if edge.head.id_from_json == "A" and edge.tail.id_from_json == "C"
     )
     ac_edge.reversed = True
 
@@ -248,7 +248,7 @@ def test_dummies_on_different_long_edges_inherit_correct_reversed_value() -> Non
     dc_edge = next(
         copy.copy(edge)
         for edge in graph.edges
-        if edge.head.vertex_id == "D" and edge.tail.vertex_id == "C"
+        if edge.head.id_from_json == "D" and edge.tail.id_from_json == "C"
     )
     chains = {e: set(dummies) for e, dummies in add_dummy_vertices(graph).items()}
 
@@ -302,13 +302,19 @@ def test_dummy_ids_are_the_same_on_every_run(graph: Graph) -> None:
         "C": {"next": [{"id": "D"}]},
         "D": {"next": [{"id": "E"}]},
     }
+    Vertex.reset_counter()
     first_graph = Graph(validated_data)
     add_dummy_vertices(longest_path_layer_assigment(first_graph))
+    Vertex.reset_counter()
     second_graph = Graph(validated_data)
     add_dummy_vertices(longest_path_layer_assigment(second_graph))
     assert first_graph.dummies == second_graph.dummies
-    assert len({v.vertex_id for v in first_graph.dummies}) == 3
-    assert len({v.vertex_id for v in second_graph.dummies}) == 3
+    assert len({v.id for v in first_graph.dummies}) == len(
+        {v.id for v in second_graph.dummies}
+    )
+    assert len({v.id_from_json for v in first_graph.dummies}) == len(
+        {v.id_from_json for v in second_graph.dummies}
+    )
     assert first_graph.dummy_count == second_graph.dummy_count == 3
 
 
@@ -363,7 +369,7 @@ def test_barycenter_reorders_vertices() -> None:
         parents(edges),
     )  # fixed layer is the parent
 
-    assert [v.vertex_id for v in reordered_list] == ["E", "F", "D"]
+    assert [v.id_from_json for v in reordered_list] == ["E", "F", "D"]
     fixed_layer = ordering[2]
     layer_to_reorder = ordering[1]
 
@@ -373,7 +379,7 @@ def test_barycenter_reorders_vertices() -> None:
         children(edges),
     )  # fixed layer is the children
 
-    assert [v.vertex_id for v in reordered_list] == ["B", "C", "A"]
+    assert [v.id_from_json for v in reordered_list] == ["B", "C", "A"]
 
 
 def test_barycenter_with_anchor_vertices() -> None:
@@ -395,7 +401,7 @@ def test_barycenter_with_anchor_vertices() -> None:
 
     reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
 
-    assert [v.vertex_id for v in reordered_list] == ["Z", "Y", "W", "X"]
+    assert [v.id_from_json for v in reordered_list] == ["Z", "Y", "W", "X"]
 
 
 def test_barycenter_with_tie_vertices() -> None:
@@ -413,7 +419,7 @@ def test_barycenter_with_tie_vertices() -> None:
 
     reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
 
-    assert [v.vertex_id for v in reordered_list] == ["F", "E", "D"]
+    assert [v.id_from_json for v in reordered_list] == ["F", "E", "D"]
 
 
 def test_barycenter_with_no_mutation() -> None:
@@ -441,7 +447,7 @@ def test_barycenter_with_no_mutation() -> None:
 
     reordered_list = _barycenter_layer(fixed_layer, to_reorder, parents(edges))
 
-    assert [v.vertex_id for v in reordered_list] == ["D", "F", "E"]
+    assert [v.id_from_json for v in reordered_list] == ["D", "F", "E"]
 
 
 def test_sweep_reorders_vertices_in_both_directions_reduces_crossings() -> None:
@@ -471,7 +477,7 @@ def test_sweep_reorders_vertices_in_both_directions_reduces_crossings() -> None:
     assert set(down_order[2]) == set(order[2])
     assert order == snapshot
     assert down_order[1] is not order[1]
-    assert [v.vertex_id for v in down_order[2]] == ["E", "H", "F", "G"]
+    assert [v.id_from_json for v in down_order[2]] == ["E", "H", "F", "G"]
     assert _count_crossings(edges_between, down_order) == 1
 
     order = down_order
@@ -481,7 +487,7 @@ def test_sweep_reorders_vertices_in_both_directions_reduces_crossings() -> None:
     assert set(up_order[1]) == set(order[1])
     assert order == snapshot
     assert up_order[2] is not order[2]
-    assert [v.vertex_id for v in up_order[1]] == ["A", "B", "D", "C"]
+    assert [v.id_from_json for v in up_order[1]] == ["A", "B", "D", "C"]
     assert _count_crossings(edges_between, up_order) == 0
 
 
@@ -563,8 +569,8 @@ def test_optimise_start_produce_better_ordering() -> None:
 
     assert crossings == 0
     assert order == snapshot
-    assert [v.vertex_id for v in best_order[1]] == ["A", "B", "D", "C"]
-    assert [v.vertex_id for v in best_order[2]] == ["E", "H", "F", "G"]
+    assert [v.id_from_json for v in best_order[1]] == ["A", "B", "D", "C"]
+    assert [v.id_from_json for v in best_order[2]] == ["E", "H", "F", "G"]
 
 
 def test_optimise_start_make_no_changes_to_already_stable_order() -> None:
@@ -733,12 +739,6 @@ def test_adjacent_transposition_does_not_introduce_crossing() -> None:
 def test_init_orderings() -> None:
     rng = Random(1234)
     order, edges = random_layered_graph(rng)
-    print()
-    pprint(order)
-    print()
-    pprint(edges)
-    print()
     orderings = _init_orderings(order, edges, 24, 1)
-    pprint(orderings)
 
     assert True

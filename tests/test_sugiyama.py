@@ -13,6 +13,7 @@ from app.sugiyama import (
     _barycenter_layer,
     _count_crossings,
     _gap_delta,
+    _init_orderings,
     _optimise_start,
     _swap_delta,
     _sweep,
@@ -722,3 +723,22 @@ def test_adjacent_transposition_does_not_introduce_crossing() -> None:
         assert order is not new_order
 
     assert improved > 0
+
+
+# ======================
+# test initial orderings
+# ======================
+
+
+def test_init_orderings() -> None:
+    rng = Random(1234)
+    order, edges = random_layered_graph(rng)
+    print()
+    pprint(order)
+    print()
+    pprint(edges)
+    print()
+    orderings = _init_orderings(order, edges, 24, 1)
+    pprint(orderings)
+
+    assert True

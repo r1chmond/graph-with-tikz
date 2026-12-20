@@ -41,8 +41,7 @@ c = make_vertex("C", layer=2)
 d = make_vertex("D", layer=2)
 e = make_vertex("E", layer=3)
 f = make_vertex("F", layer=3)
-edges = [Edge(a, d), Edge(b, c), Edge(c, e), Edge(d, f)]
+edges = [Edge(a, d), Edge(a, c), Edge(b, c), Edge(c, e), Edge(d, f), Edge(d, e)]
 order = {1: [a, b], 2: [c, d], 3: [e, f]}
-res = sugiyama._cross_difference(
-    c, d, sugiyama.parents(edges), sugiyama.children(edges), order
-)
+
+sugiyama._init_orderings(order, edges, 1, 1)

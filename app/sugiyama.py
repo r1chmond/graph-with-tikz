@@ -1,10 +1,12 @@
 import copy
 from collections import defaultdict, deque
 from itertools import combinations, pairwise, product
+from random import Random
 from typing import Literal
 
 # from app import helper
 from app.data import load_graph_data
+from app.exceptions import InvalidValueError
 from app.graph import Edge, Graph, Vertex
 
 
@@ -239,7 +241,7 @@ def group_edges_by_layers(edges: list[Edge]) -> dict[int, list[tuple[Vertex, Ver
     edges_between: dict[int, list[tuple[Vertex, Vertex]]] = {}
     for e in edges:
         if e.tail.layer != e.head.layer + 1:
-            raise ValueError(
+            raise InvalidValueError(
                 f"The difference between tail layer and head layer must be 1. ({e.head}_L{e.head.layer},{e.tail}_L{e.tail.layer})"
             )
         edges_between.setdefault(e.head.layer, []).append((e.head, e.tail))
@@ -343,9 +345,9 @@ def _sweep(
 ) -> dict[int, list[Vertex]]:
 
     if not order:
-        raise ValueError("Order cannot be empty")
+        raise InvalidValueError("Order cannot be empty")
     if direction not in ("down", "up"):
-        raise ValueError(f"Unknown direction: {direction!r}")
+        raise InvalidValueError(f"Unknown direction: {direction!r}")
 
     reverse = direction == "up"
 
@@ -366,7 +368,7 @@ def _optimise_start(
     order: dict[int, list[Vertex]], edges: list[Edge], max_iterations: int
 ) -> tuple[dict[int, list[Vertex]], int]:
     if max_iterations < 1:
-        raise ValueError(
+        raise InvalidValueError(
             f"Maximum must be greater than or equal to 1. max_iterations = {max_iterations}"
         )
     edges_between = group_edges_by_layers(edges)
@@ -459,6 +461,10 @@ def _adjacent_transposition(
     parents_map: dict[Vertex, list[Vertex]],
     children_map: dict[Vertex, list[Vertex]],
 ) -> dict[int, list[Vertex]]:
+    """
+    scan each layer until there is no swap.
+    continue iteration until there is no changes in the entire graph.
+    """
     new_order = {l: list(v) for l, v in order.items()}
 
     changed = True
@@ -492,6 +498,47 @@ def _adjacent_transposition(
                         changed = True
 
     return new_order
+
+
+def _init_orderings(
+    initial_order: dict[int, list[Vertex]], edges: list[Edge], n_starts: int, seed: int
+) -> list[dict[int, list[Vertex]]]:
+    rng = Random(seed)
+
+    children_map = children(edges)
+    all_vertices: list[Vertex] = []
+    for vs in initial_order.values():
+        all_vertices.extend(list(vs))
+    orderings: list[dict[int, list[Vertex]]] = []  # change to set?
+
+    for _ in range(n_starts):
+        visited: set[Vertex] = set()
+        dfs_order: list[Vertex] = []
+
+        roots = rng.sample(all_vertices.copy(), k=len(all_vertices))
+
+        def dfs(src: Vertex) -> None:
+            visited.add(src)  # noqa: B023
+            dfs_order.append(src)  # noqa: B023
+            neighbours = children_map.get(src, [])
+
+            for neigh in rng.sample(neighbours, k=len(neighbours)):
+                if neigh not in visited:  # noqa: B023
+                    dfs(neigh)
+
+        for root in roots:
+            if root not in visited:
+                dfs(root)
+
+        positions = {v: i for i, v in enumerate(dfs_order)}
+
+        ordering = {
+            layer: sorted(vertices, key=lambda v: positions[v])
+            for layer, vertices in initial_order.items()
+        }
+        orderings.append(ordering)
+
+    return orderings
 
 
 def sifting(graph: Graph) -> None:

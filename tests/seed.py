@@ -28,15 +28,15 @@ def make_edge(
 
 
 def random_layered_graph(
-    graph_rng: Random,
+    graph_rng: Random, h_min: int = 3, h_max: int = 6, w_min: int = 2, w_max: int = 6
 ) -> tuple[dict[int, list[Vertex]], list[Edge]]:
-    layers = graph_rng.randrange(3, 6)
+    layers = graph_rng.randrange(h_min, h_max)
     id_count = 1
     order: dict[int, list[Vertex]] = {}
     for layer in range(1, layers + 1):
         vertices = []
 
-        for _ in range(graph_rng.randrange(2, 6)):
+        for _ in range(graph_rng.randrange(w_min, w_max)):
             vertices.append(make_vertex(f"{id_count}", layer=layer))
             id_count += 1
         order[layer] = vertices

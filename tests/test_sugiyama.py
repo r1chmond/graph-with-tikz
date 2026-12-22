@@ -1,4 +1,5 @@
 import copy
+from math import factorial, prod
 from pprint import pprint
 from random import Random
 from typing import Any
@@ -11,6 +12,7 @@ from app.helper import is_acyclic
 from app.sugiyama import (
     _adjacent_transposition,
     _barycenter_layer,
+    _canonical_key,
     _count_crossings,
     _gap_delta,
     _init_orderings,
@@ -736,9 +738,90 @@ def test_adjacent_transposition_does_not_introduce_crossing() -> None:
 # ======================
 
 
-def test_init_orderings() -> None:
-    rng = Random(1234)
-    order, edges = random_layered_graph(rng)
+def test_init_orderings_with_diamond_graph() -> None:
+    a = make_vertex("A", layer=1)
+    b = make_vertex("B", layer=2)
+    c = make_vertex("C", layer=2)
+    d = make_vertex("D", layer=3)
+    order = {1: [a], 2: [b, c], 3: [d]}
+    edges = [Edge(a, b), Edge(a, c), Edge(c, d), Edge(b, d)]
     orderings = _init_orderings(order, edges, 24, 1)
 
-    assert True
+    assert len(orderings) == 1
+
+
+def test_init_orderings_are_reproducible(
+    order_edge: tuple[dict[int, list[Vertex]], list[Edge]],
+) -> None:
+
+    order, edges = order_edge
+    first_orderings = _init_orderings(order, edges, 24, 1)
+    Vertex.reset_counter()
+    order, edges = order_edge
+    second_orderings = _init_orderings(order, edges, 24, 1)
+
+    assert len(first_orderings) == len(second_orderings)
+    assert all(
+        first_orderings[i] == second_orderings[i] for i in range(len(first_orderings))
+    )
+
+
+def test_init_orderings_is_a_permutation_of_each_layer(
+    order_edge: tuple[dict[int, list[Vertex]], list[Edge]],
+) -> None:
+    order, edges = order_edge
+    orderings = _init_orderings(order, edges, 24, 1)
+    for init_order in orderings:
+        assert all(len(init_order[l]) == len(order[l]) for l in sorted(order))
+
+
+def test_init_orderings_returns_exactly_n_starts_on_mid_size_graph() -> None:
+    rng = Random(1234)
+    order, edges = random_layered_graph(rng, h_min=5, h_max=7, w_min=5, w_max=7)
+
+    widths = [len(vs) for vs in order.values()]
+    total = prod(factorial(w) for w in widths)
+    distinct = total if all(w <= 1 for w in widths) else total // 2
+    n_starts = 24
+    assert distinct >= n_starts
+
+    orderings = _init_orderings(order, edges, n_starts, seed=1)
+    assert len(orderings) == n_starts
+
+
+def test_init_orderings_first_element_equals_input(
+    order_edge: tuple[dict[int, list[Vertex]], list[Edge]],
+) -> None:
+    order, edges = order_edge
+    snapshot = {l: list(vs) for l, vs in order.items()}
+    orderings = _init_orderings(order, edges, 24, 1)
+    assert orderings[0] == snapshot == order
+    assert orderings[0] is not order
+
+
+def test_init_orderings_terminate_gracefully() -> None:
+    a = make_vertex("A")
+    b = make_vertex("B")
+    c = make_vertex("C")
+
+    order = {1: [a, b, c]}
+    edges: list[Edge] = []
+
+    widths = [len(vs) for vs in order.values()]
+    total = prod(factorial(w) for w in widths)
+    distinct = total if all(w <= 1 for w in widths) else total // 2
+
+    n_starts = 1000
+    orderings = _init_orderings(order, edges, n_starts, 1)
+
+    assert n_starts >= distinct
+    assert len(orderings) == distinct
+
+
+def test_init_orderings_have_unique_canonical_keys(
+    order_edge: tuple[dict[int, list[Vertex]], list[Edge]],
+) -> None:
+    order, edges = order_edge
+    orderings = _init_orderings(order, edges, 24, 1)
+    keys = [_canonical_key(o) for o in orderings]
+    assert len(keys) == len(set(keys))

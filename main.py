@@ -44,4 +44,4 @@ f = make_vertex("F", layer=3)
 edges = [Edge(a, d), Edge(a, c), Edge(b, c), Edge(c, e), Edge(d, f), Edge(d, e)]
 order = {1: [a, b], 2: [c, d], 3: [e, f]}
 
-sugiyama._init_orderings(order, edges, 1, 1)
+sugiyama._init_orderings(order, edges, 24, 1)

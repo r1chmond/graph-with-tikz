@@ -1,6 +1,7 @@
 import copy
 from collections import defaultdict, deque
 from itertools import combinations, pairwise, product
+from math import factorial, prod
 from random import Random
 from typing import Literal
 
@@ -500,45 +501,106 @@ def _adjacent_transposition(
     return new_order
 
 
+def _canonical_key(order: dict[int, list[Vertex]]) -> tuple[tuple[int, ...], ...]:
+    """
+    canonicalisation - converting an object with multiple forms to
+    its standard or canonical form.
+    All layers reversed key
+    """
+    key = tuple(tuple(v.id for v in order[l]) for l in sorted(order))
+    mirror = tuple(vs[::-1] for vs in key)
+    return min(key, mirror)
+
+
+def _explore(
+    sources: list[Vertex],
+    children_map: dict[Vertex, list[Vertex]],
+    *,
+    depth_first: bool,
+    reverse_children: bool,
+) -> list[Vertex]:
+    visited: set[Vertex] = set()
+    path: list[Vertex] = []
+    sta_que: deque[Vertex] = deque()
+
+    for src in sources:
+        if src in visited:
+            continue
+        visited.add(src)
+        sta_que.append(src)
+        while sta_que:
+            v = sta_que.pop() if depth_first else sta_que.popleft()
+            path.append(v)
+            kids = children_map.get(v, [])
+            kids = kids[::-1] if reverse_children else list(kids)
+
+            for kid in reversed(kids) if depth_first else kids:
+                if kid not in visited:
+                    visited.add(kid)
+                    sta_que.append(kid)
+
+    return path
+
+
+def _build_layers_from_path(
+    initial_order: dict[int, list[Vertex]], path: list[Vertex]
+) -> dict[int, list[Vertex]]:
+    positions = {v: i for i, v in enumerate(path)}
+    layers = {
+        l: sorted(vs, key=lambda v: positions[v]) for l, vs in initial_order.items()
+    }
+
+    return layers
+
+
 def _init_orderings(
     initial_order: dict[int, list[Vertex]], edges: list[Edge], n_starts: int, seed: int
 ) -> list[dict[int, list[Vertex]]]:
+    if n_starts < 1:
+        raise InvalidValueError(f"n starts must be >= 1, got {n_starts}")
+
     rng = Random(seed)
 
-    children_map = children(edges)
-    all_vertices: list[Vertex] = []
-    for vs in initial_order.values():
-        all_vertices.extend(list(vs))
-    orderings: list[dict[int, list[Vertex]]] = []  # change to set?
+    parents_map, children_map = parents(edges), children(edges)
+    all_vertices = [v for l in sorted(initial_order) for v in initial_order[l]]
+    sources = [v for v in all_vertices if v not in parents_map]
 
-    for _ in range(n_starts):
-        visited: set[Vertex] = set()
-        dfs_order: list[Vertex] = []
+    widths = [len(v) for v in initial_order.values()]
+    total = prod(factorial(w) for w in widths)
+    distinct = total if all(w <= 1 for w in widths) else total // 2
+    target = min(n_starts, distinct)
 
-        roots = rng.sample(all_vertices.copy(), k=len(all_vertices))
+    seen: set[tuple] = set()
+    result: list[dict[int, list[Vertex]]] = []
 
-        def dfs(src: Vertex) -> None:
-            visited.add(src)  # noqa: B023
-            dfs_order.append(src)  # noqa: B023
-            neighbours = children_map.get(src, [])
+    def try_add(candidate: dict[int, list[Vertex]]) -> None:
+        key = _canonical_key(candidate)
+        if key not in seen:
+            seen.add(key)
+            result.append(candidate)
 
-            for neigh in rng.sample(neighbours, k=len(neighbours)):
-                if neigh not in visited:  # noqa: B023
-                    dfs(neigh)
+    try_add({l: list(vs) for l, vs in initial_order.items()})
 
-        for root in roots:
-            if root not in visited:
-                dfs(root)
+    for depth_first in (True, False):
+        for reverse_children in (False, True):
+            for reverse_sources in (False, True):
+                if len(result) >= target:
+                    return result
+                path = _explore(
+                    sources[::-1] if reverse_sources else sources,
+                    children_map,
+                    depth_first=depth_first,
+                    reverse_children=reverse_children,
+                )
+                try_add(_build_layers_from_path(initial_order, path))
 
-        positions = {v: i for i, v in enumerate(dfs_order)}
+    attempts, budget = 0, n_starts * 10
 
-        ordering = {
-            layer: sorted(vertices, key=lambda v: positions[v])
-            for layer, vertices in initial_order.items()
-        }
-        orderings.append(ordering)
+    while len(result) < target and attempts < budget:
+        attempts += 1
+        try_add({l: rng.sample(vs, k=len(vs)) for l, vs in initial_order.items()})
 
-    return orderings
+    return result
 
 
 def sifting(graph: Graph) -> None:
